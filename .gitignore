@@ -155,3 +155,11 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Discussion: secret key for the shared test database. NEVER commit it.
+freedi-test-key*.json
+*service-account*.json
+# Public settings of the shared test project (no secrets)
+!.env.freedi-test
+# Built server copied in before a deploy
+site/chat-build/

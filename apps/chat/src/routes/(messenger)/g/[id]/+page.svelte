@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import type { Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
@@ -14,6 +14,9 @@
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import Icon from '$lib/components/messenger/Icon.svelte';
 	import MessageBubble from '$lib/components/messenger/MessageBubble.svelte';
+	import ReactionList from '$lib/components/messenger/ReactionList.svelte';
+	import ReactionPicker from '$lib/components/messenger/ReactionPicker.svelte';
+	import { reactionsOf, withReaction, type Reactions } from '$lib/groups/reactions';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -34,6 +37,13 @@
 	let inputEl: HTMLTextAreaElement | undefined = $state();
 	let atBottom = $state(true);
 	let highlighted = $state<string | null>(null);
+
+	// My reactions that the server has not confirmed yet, by message (null = removed).
+	let myPicks = $state<Record<string, string | null>>({});
+	let reactingTo = $state<{ message: Statement; anchor: DOMRect } | null>(null);
+	let reactionsShownId = $state<string | null>(null);
+	let reactionError = $state('');
+	let saving: Promise<void> = Promise.resolve();
 
 	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : data.group.statement);
 	const isMember = $derived(
@@ -61,6 +71,13 @@
 		return false;
 	});
 	const authorOf = $derived(new Map(messages.map((m) => [m.statementId, m.creatorId])));
+	const names = $derived(
+		new Map([
+			...messages.map((m) => [m.creatorId, m.creator?.displayName ?? ''] as const),
+			...data.members.map((m) => [m.uid, m.displayName] as const),
+		]),
+	);
+	const reactionsShown = $derived(messages.find((m) => m.statementId === reactionsShownId));
 	const subtitle = $derived.by(() => {
 		if (!data.canRead) return data.community.statement;
 		const names = data.members
@@ -121,6 +138,9 @@
 		live = null;
 		pending = [];
 		replyTo = null;
+		myPicks = {};
+		reactingTo = null;
+		reactionsShownId = null;
 		scrollToFirstUnread();
 		if (!readable) return;
 		if (member) postSeen();
@@ -129,6 +149,7 @@
 		const stop = subscribeToGroupMessages({ statementId: groupId, accessScope }, (next) => {
 			const stick = first || isNearBottom();
 			live = next;
+			forgetConfirmedPicks(next);
 			if (stick && !first) scrollToEnd(true);
 			if (!first) reportSeen();
 			first = false;
@@ -161,6 +182,46 @@
 		return () => clearInterval(timer);
 	});
 
+	function currentReactions(message: Statement): Reactions {
+		const pick = myPicks[message.statementId];
+		const saved = reactionsOf(message);
+
+		return pick === undefined ? saved : withReaction(saved, data.uid, pick);
+	}
+
+	function forgetConfirmedPicks(next: Statement[]) {
+		const waiting = untrack(() => myPicks);
+		const saved = new Map(next.map((m) => [m.statementId, reactionsOf(m)[data.uid] ?? null]));
+		myPicks = Object.fromEntries(Object.entries(waiting).filter(([id, pick]) => saved.get(id) !== pick));
+	}
+
+	/** Shows my reaction at once and saves it. Picking the same emoji again removes it. */
+	function react(message: Statement, emoji: string) {
+		const id = message.statementId;
+		const inGroup = groupId;
+		const pick = currentReactions(message)[data.uid] === emoji ? null : emoji;
+		myPicks = { ...myPicks, [id]: pick };
+		reactingTo = null;
+		reactionError = '';
+		// One at a time, so a quick change of mind is saved in the right order.
+		saving = saving.then(async () => {
+			try {
+				const res = await fetch(`/g/${inGroup}/react`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ messageId: id, emoji: pick }),
+				});
+				if (!res.ok) throw new Error(`status ${res.status}`);
+			} catch (e) {
+				console.error('[chat] reaction not saved:', e instanceof Error ? e.message : e);
+				if (inGroup !== groupId || myPicks[id] !== pick) return;
+				const { [id]: _failed, ...rest } = myPicks;
+				myPicks = rest;
+				reactionError = $t('Your reaction was not saved. Try again.');
+			}
+		});
+	}
+
 	function startReply(message: Statement) {
 		replyTo = message;
 		inputEl?.focus();
@@ -183,6 +244,7 @@
 			statementId: id,
 			statement: body,
 			creatorId: data.uid,
+			reactions: undefined,
 			createdAt: now,
 			lastUpdate: now,
 			replyTo: quoted
@@ -262,6 +324,11 @@
 							? 'pending'
 							: ticksFor(row.message, readUpTo)}
 						quotedSenderId={row.message.replyTo ? authorOf.get(row.message.replyTo.statementId) : undefined}
+						reactions={currentReactions(row.message)}
+						onReact={data.canReact && !pendingIds.has(row.message.statementId)
+							? (message, anchor) => (reactingTo = { message, anchor })
+							: undefined}
+						onShowReactions={(message) => (reactionsShownId = message.statementId)}
 						onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
 						onQuoteClick={jumpTo}
 					/>
@@ -278,6 +345,37 @@
 		</button>
 	{/if}
 </div>
+
+{#if reactingTo}
+	{@const target = reactingTo}
+	<ReactionPicker
+		anchor={target.anchor}
+		mine={currentReactions(target.message)[data.uid]}
+		text={target.message.statement}
+		onpick={(emoji) => react(target.message, emoji)}
+		onclose={() => (reactingTo = null)}
+	/>
+{/if}
+
+{#if reactionsShown && Object.keys(currentReactions(reactionsShown)).length > 0}
+	{@const shown = reactionsShown}
+	{@const reactions = currentReactions(shown)}
+	<ReactionList
+		{reactions}
+		uid={data.uid}
+		nameOf={(id) => names.get(id) || $t('Anonymous')}
+		canReact={data.canReact}
+		onremove={() => {
+			react(shown, reactions[data.uid]);
+			reactionsShownId = null;
+		}}
+		onclose={() => (reactionsShownId = null)}
+	/>
+{/if}
+
+{#if reactionError}
+	<p class="conversation__reaction-error" role="alert">{reactionError}</p>
+{/if}
 
 {#if data.canRead}
 	<footer class="conversation__footer">
@@ -366,6 +464,13 @@
 	}
 	.conversation__error {
 		margin: var(--space-sm) var(--space-md);
+		color: var(--critique);
+	}
+	.conversation__reaction-error {
+		margin: 0;
+		padding: var(--space-sm) var(--space-md);
+		text-align: center;
+		background: var(--chat-bar);
 		color: var(--critique);
 	}
 	.conversation__requests {

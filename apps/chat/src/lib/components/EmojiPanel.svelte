@@ -1,10 +1,20 @@
 <script lang="ts">
-	/** A grid of emojis for a message box. Picking one puts it at the cursor. */
+	/** A grid of emojis. Picking one puts it at the cursor of `inputEl`, or calls `onpick`. */
 	import { onMount } from 'svelte';
 	import { EMOJI_GROUPS, insertAtCursor, loadRecent, saveRecent, withRecent } from '$lib/chat/emoji';
 	import { t } from '$lib/i18n';
 
-	let { id, inputEl, onclose }: { id: string; inputEl?: HTMLTextAreaElement; onclose: () => void } = $props();
+	let {
+		id,
+		inputEl,
+		onpick,
+		onclose,
+	}: {
+		id: string;
+		inputEl?: HTMLTextAreaElement;
+		onpick?: (emoji: string) => void;
+		onclose: () => void;
+	} = $props();
 
 	const RECENT = 'Recently used';
 
@@ -25,11 +35,12 @@
 	});
 
 	function pick(emoji: string) {
-		if (!inputEl || !insertAtCursor(inputEl, emoji)) return;
+		if (!onpick && !(inputEl && insertAtCursor(inputEl, emoji))) return;
 		recent = withRecent(recent, emoji);
 		saveRecent(recent);
+		if (onpick) return onpick(emoji);
 		// On a phone, focusing would open the keyboard over the emojis.
-		if (!window.matchMedia('(hover: none)').matches) inputEl.focus();
+		if (!window.matchMedia('(hover: none)').matches) inputEl?.focus();
 	}
 
 	function onKeydown(e: KeyboardEvent) {

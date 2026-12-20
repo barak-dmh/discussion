@@ -67,5 +67,11 @@
   "People": "Personas",
   "Hearts and symbols": "Corazones y símbolos",
   "Nature and food": "Naturaleza y comida",
-  "Activities and objects": "Actividades y objetos"
+  "Activities and objects": "Actividades y objetos",
+  "React": "Reaccionar",
+  "Reactions": "Reacciones",
+  "More emojis": "Más emojis",
+  "Tap to remove": "Toca para quitar",
+  "Reactions: {{count}}": "Reacciones: {{count}}",
+  "Your reaction was not saved. Try again.": "Tu reacción no se guardó. Inténtalo de nuevo."
 }

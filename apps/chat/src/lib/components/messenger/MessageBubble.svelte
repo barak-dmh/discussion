@@ -1,8 +1,9 @@
 <script lang="ts">
 	import type { Statement } from '@freedi/shared-types';
-	import { isRTL, lang, t } from '$lib/i18n';
+	import { isRTL, lang, t, tp } from '$lib/i18n';
 	import { dirFor, textDirection } from '$lib/chat/direction';
 	import { clockTime } from '$lib/groups/dates';
+	import { summarize, type Reactions } from '$lib/groups/reactions';
 	import { senderColour, type Ticks } from '$lib/groups/conversation';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from './Icon.svelte';
@@ -14,6 +15,9 @@
 		ticks,
 		showSender,
 		quotedSenderId,
+		reactions = {},
+		onReact,
+		onShowReactions,
 		onReply,
 		onQuoteClick,
 	}: {
@@ -25,17 +29,27 @@
 		showSender: boolean;
 		/** Author of the quoted message, when it is still on screen (for its colour). */
 		quotedSenderId?: string;
+		reactions?: Reactions;
+		/** Opens the reaction bar over the bubble. Missing when I may not react. */
+		onReact?: (message: Statement, bubble: DOMRect) => void;
+		onShowReactions?: (message: Statement) => void;
 		onReply?: (message: Statement) => void;
 		onQuoteClick?: (statementId: string) => void;
 	} = $props();
 
 	const SWIPE_TRIGGER_PX = 56;
 	const SWIPE_MAX_PX = 72;
+	const LONG_PRESS_MS = 450;
+	const LONG_PRESS_SLOP_PX = 8;
 
 	let dx = $state(0);
 	let startX = 0;
 	let startY = 0;
 	let tracking = false;
+	let bubbleEl: HTMLDivElement;
+	let pressTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const summary = $derived(summarize(reactions));
 
 	const time = $derived(clockTime(message.createdAt, $lang));
 	// `dir="auto"` text that runs against the page puts its last line's free end on
@@ -52,13 +66,26 @@
 	function dirSign(): number {
 		return document.documentElement.dir === 'rtl' ? -1 : 1;
 	}
+	function react() {
+		onReact?.(message, bubbleEl.getBoundingClientRect());
+	}
 	function onPointerDown(e: PointerEvent) {
-		if (!onReply || e.pointerType === 'mouse') return;
-		tracking = true;
+		if (e.pointerType === 'mouse') return;
+		clearTimeout(pressTimer);
+		// Holding a finger on the bubble opens the reactions.
+		if (onReact && bubbleEl.contains(e.target as Node)) {
+			pressTimer = setTimeout(() => {
+				tracking = false;
+				dx = 0;
+				react();
+			}, LONG_PRESS_MS);
+		}
+		tracking = Boolean(onReply);
 		startX = e.clientX;
 		startY = e.clientY;
 	}
 	function onPointerMove(e: PointerEvent) {
+		if (Math.hypot(e.clientX - startX, e.clientY - startY) > LONG_PRESS_SLOP_PX) clearTimeout(pressTimer);
 		if (!tracking) return;
 		const moved = (e.clientX - startX) * dirSign();
 		if (Math.abs(e.clientY - startY) > Math.abs(moved)) {
@@ -70,10 +97,17 @@
 		dx = Math.max(0, Math.min(SWIPE_MAX_PX, moved)) * dirSign();
 	}
 	function onPointerUp() {
+		clearTimeout(pressTimer);
 		if (tracking && Math.abs(dx) >= SWIPE_TRIGGER_PX) onReply?.(message);
 		tracking = false;
 		dx = 0;
 	}
+	/** Android opens its own menu on a long press, right over ours. */
+	function onContextMenu(e: Event) {
+		if (onReact && window.matchMedia('(hover: none)').matches) e.preventDefault();
+	}
+
+	$effect(() => () => clearTimeout(pressTimer));
 </script>
 
 <div
@@ -82,6 +116,8 @@
 	class:msg--mine={mine}
 	class:msg--first={firstInRun}
 	class:msg--against={against}
+	class:msg--reacted={summary.total > 0}
+	class:msg--can-react={Boolean(onReact)}
 	id={`m-${message.statementId}`}
 	style:--swipe={`${dx}px`}
 	style:--time-chars={time.length}
@@ -100,7 +136,8 @@
 		</span>
 	{/if}
 
-	<div class="msg__bubble">
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="msg__bubble" bind:this={bubbleEl} oncontextmenu={onContextMenu}>
 		{#if showSender && !mine && firstInRun}
 			<span class="msg__sender">{message.creator?.displayName}</span>
 		{/if}
@@ -122,8 +159,24 @@
 				</span>
 			{/if}
 		</span>
+
+		{#if summary.total > 0}
+			<button
+				type="button"
+				class="msg__reactions"
+				aria-label={`${$tp('Reactions: {{count}}', { count: summary.total })} ${summary.emojis.join(' ')}`}
+				onclick={() => onShowReactions?.(message)}
+			>
+				{summary.emojis.join('')}{#if summary.total > 1}<span>{summary.total}</span>{/if}
+			</button>
+		{/if}
 	</div>
 
+	{#if onReact}
+		<button type="button" class="msg__reply" onclick={react} aria-label={$t('React')} title={$t('React')} aria-haspopup="dialog">
+			<Icon name="smile" size={18} />
+		</button>
+	{/if}
 	{#if onReply}
 		<button type="button" class="msg__reply" onclick={() => onReply(message)} aria-label={$t('Reply')} title={$t('Reply')}>
 			<Icon name="reply" size={18} flipInRtl />
@@ -194,6 +247,48 @@
 		.msg--mine.msg--first & {
 			border-start-start-radius: 8px;
 			border-start-end-radius: 0;
+		}
+	}
+	.msg--reacted {
+		padding-bottom: 20px;
+	}
+	// Holding a finger down reacts instead of selecting text. The bar has Copy.
+	@media (hover: none) {
+		.msg--can-react .msg__bubble {
+			user-select: none;
+			-webkit-user-select: none;
+			-webkit-touch-callout: none;
+		}
+	}
+	.msg__reactions {
+		position: absolute;
+		inset-inline-start: 6px;
+		top: calc(100% - 6px);
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		height: 24px;
+		padding: 0 7px;
+		border: 1px solid color-mix(in srgb, var(--text-body) 14%, transparent);
+		border-radius: 12px;
+		background: var(--chat-bar);
+		color: var(--text-muted);
+		font-size: 0.85rem;
+		line-height: 1;
+		white-space: nowrap;
+		cursor: pointer;
+
+		// A bigger target than the pill looks, for fingers.
+		&::after {
+			content: '';
+			position: absolute;
+			inset: -8px;
+		}
+		span {
+			font-size: 0.75rem;
+		}
+		&:focus-visible {
+			outline: 2px solid var(--chat-unread);
 		}
 	}
 	.msg__sender {

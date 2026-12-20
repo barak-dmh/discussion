@@ -67,5 +67,11 @@
   "People": "אנשים",
   "Hearts and symbols": "לבבות וסמלים",
   "Nature and food": "טבע ואוכל",
-  "Activities and objects": "פעילויות וחפצים"
+  "Activities and objects": "פעילויות וחפצים",
+  "React": "הוספת תגובה",
+  "Reactions": "תגובות",
+  "More emojis": "עוד אימוג׳ים",
+  "Tap to remove": "הקישו להסרה",
+  "Reactions: {{count}}": "תגובות: {{count}}",
+  "Your reaction was not saved. Try again.": "התגובה לא נשמרה. נסו שוב."
 }

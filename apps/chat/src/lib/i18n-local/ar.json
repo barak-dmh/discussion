@@ -67,5 +67,11 @@
   "People": "أشخاص",
   "Hearts and symbols": "قلوب ورموز",
   "Nature and food": "طبيعة وطعام",
-  "Activities and objects": "أنشطة وأشياء"
+  "Activities and objects": "أنشطة وأشياء",
+  "React": "تفاعل",
+  "Reactions": "التفاعلات",
+  "More emojis": "المزيد من الرموز",
+  "Tap to remove": "اضغط للإزالة",
+  "Reactions: {{count}}": "التفاعلات: {{count}}",
+  "Your reaction was not saved. Try again.": "لم يتم حفظ تفاعلك. حاول مرة أخرى."
 }

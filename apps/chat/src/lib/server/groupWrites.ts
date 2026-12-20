@@ -16,9 +16,10 @@ import {
 	statementToSimpleStatement,
 } from '@freedi/shared-types';
 import type { Statement, StatementSubscription, User } from '@freedi/shared-types';
+import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
-import { rolesOf } from './groups';
+import { readAccessOf, rolesOf } from './groups';
 import { afterGroupMessage } from './withoutFunctions';
 import {
 	JoinPolicy,
@@ -27,11 +28,13 @@ import {
 	announcementsIdOf,
 	canCreateGroup,
 	canPost,
+	canReact,
 	canRead,
 	isActiveRole,
 	isAdminRole,
 	isCommunity,
 	isGroup,
+	isMessage,
 	policyOf,
 	roleOnJoin,
 	subscriptionIdOf,
@@ -359,6 +362,26 @@ export async function sendGroupMessage(
 	await afterGroupMessage(message);
 
 	return message;
+}
+
+/** Sets this person's reaction on a message, or removes it when `emoji` is null. */
+export async function setReaction(
+	user: SessionUser,
+	groupId: string,
+	messageId: string,
+	emoji: string | null,
+): Promise<void> {
+	const [group, message] = await Promise.all([getStatement(groupId), getStatement(messageId)]);
+	if (!group || !isGroup(group) || group.hide) throw error(404, 'Group not found');
+	const { role, communityRole, readable } = await readAccessOf(group, group.parentId, user.uid);
+	if (!readable || !canReact(role, communityRole)) throw error(403, 'You cannot react in this group');
+	if (!message || message.parentId !== groupId || !isMessage(message)) throw error(404, 'Message not found');
+
+	// Only this person's entry is written, so people reacting at once don't undo each other.
+	await adminDb
+		.collection(STATEMENTS)
+		.doc(messageId)
+		.update(new FieldPath('reactions', user.uid), emoji ?? FieldValue.delete());
 }
 
 /** Opening a group marks what is there as read (badge → 0). */

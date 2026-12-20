@@ -13,6 +13,7 @@ import {
 	announcementsIdOf,
 	canCreateGroup,
 	canPost,
+	canReact,
 	canRead,
 	isActiveRole,
 	isAdminRole,
@@ -232,6 +233,7 @@ export interface GroupLoad {
 	communityPolicy: JoinPolicy;
 	canRead: boolean;
 	canPost: boolean;
+	canReact: boolean;
 	isAdmin: boolean;
 	isAnnouncements: boolean;
 	messages: Statement[];
@@ -258,7 +260,7 @@ async function membersOf(statementId: string): Promise<{ active: MemberSummary[]
 }
 
 /** The caller's roles around a group, and whether they may read it. */
-async function readAccessOf(
+export async function readAccessOf(
 	group: Statement,
 	communityId: string,
 	uid: string,
@@ -303,6 +305,7 @@ export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 		communityPolicy: policyOf(community),
 		canRead: readable,
 		canPost: readable && canPost(group, role, communityRole),
+		canReact: readable && canReact(role, communityRole),
 		isAdmin,
 		isAnnouncements: isAnnouncements(group),
 	};

@@ -67,5 +67,11 @@
   "People": "افراد",
   "Hearts and symbols": "قلب‌ها و نمادها",
   "Nature and food": "طبیعت و غذا",
-  "Activities and objects": "فعالیت‌ها و اشیا"
+  "Activities and objects": "فعالیت‌ها و اشیا",
+  "React": "واکنش",
+  "Reactions": "واکنش‌ها",
+  "More emojis": "ایموجی‌های بیشتر",
+  "Tap to remove": "برای حذف ضربه بزنید",
+  "Reactions: {{count}}": "واکنش‌ها: {{count}}",
+  "Your reaction was not saved. Try again.": "واکنش شما ذخیره نشد. دوباره تلاش کنید."
 }

@@ -1,0 +1,151 @@
+<script lang="ts">
+	/** The bar of emojis that opens over a message. The + opens all of them. */
+	import { onMount } from 'svelte';
+	import EmojiPanel from '$lib/components/EmojiPanel.svelte';
+	import { QUICK_REACTIONS } from '$lib/groups/reactions';
+	import { t } from '$lib/i18n';
+	import Icon from './Icon.svelte';
+
+	let {
+		anchor,
+		mine,
+		text,
+		onpick,
+		onclose,
+	}: {
+		/** Where the message is on the screen. */
+		anchor: DOMRect;
+		/** My reaction now, if any. */
+		mine?: string;
+		/** The message's words, for Copy. */
+		text: string;
+		onpick: (emoji: string) => void;
+		onclose: () => void;
+	} = $props();
+
+	const EDGE_PX = 8;
+
+	let dialog: HTMLDialogElement;
+	let all = $state(false);
+	// Lifting the finger that opened the bar also counts as a click here. Only a
+	// press that started on the open bar's surroundings may close it.
+	let pressedOutside = false;
+	let width = $state(0);
+	let height = $state(0);
+	let screenWidth = $state(0);
+	let screenHeight = $state(0);
+
+	const fit = (value: number, size: number, screen: number) =>
+		Math.max(EDGE_PX, Math.min(value, screen - size - EDGE_PX));
+	const left = $derived(fit(anchor.left + anchor.width / 2 - width / 2, width, screenWidth));
+	// Above the message when there is room, otherwise below it.
+	const above = $derived(anchor.top - height - EDGE_PX);
+	const top = $derived(fit(above >= EDGE_PX ? above : anchor.bottom + EDGE_PX, height, screenHeight));
+
+	onMount(() => dialog.showModal());
+
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch (e) {
+			console.info('[chat] message not copied:', e instanceof Error ? e.message : e);
+		}
+		onclose();
+	}
+</script>
+
+<svelte:window bind:innerWidth={screenWidth} bind:innerHeight={screenHeight} />
+
+<dialog
+	bind:this={dialog}
+	bind:offsetWidth={width}
+	bind:offsetHeight={height}
+	class="picker"
+	class:picker--all={all}
+	style:left={`${left}px`}
+	style:top={`${top}px`}
+	aria-label={$t('React')}
+	{onclose}
+	onpointerdown={(e) => (pressedOutside = e.target === dialog)}
+	onclick={(e) => e.target === dialog && pressedOutside && onclose()}
+>
+	{#if all}
+		<EmojiPanel id="all-reactions" {onpick} {onclose} />
+	{:else}
+		<div class="picker__bar">
+			{#each QUICK_REACTIONS as emoji (emoji)}
+				<button
+					type="button"
+					class="picker__emoji"
+					aria-pressed={mine === emoji}
+					onclick={() => onpick(emoji)}>{emoji}</button
+				>
+			{/each}
+			<button type="button" class="picker__more" aria-label={$t('More emojis')} title={$t('More emojis')} onclick={() => (all = true)}>
+				<Icon name="plus" size={20} />
+			</button>
+			<button type="button" class="picker__more" aria-label={$t('Copy')} title={$t('Copy')} onclick={copy}>
+				<Icon name="copy" size={20} />
+			</button>
+		</div>
+	{/if}
+</dialog>
+
+<style lang="scss">
+	.picker {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		padding: 0;
+		border: none;
+		border-radius: 28px;
+		background: var(--chat-bar);
+		color: var(--text-body);
+		box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+		overflow: hidden;
+
+		&::backdrop {
+			background: transparent;
+		}
+	}
+	.picker--all {
+		width: min(24rem, calc(100vw - 16px));
+		border-radius: 16px;
+	}
+	.picker__bar {
+		display: flex;
+		align-items: center;
+		padding: 4px 6px;
+
+		button {
+			display: grid;
+			place-items: center;
+			width: 44px;
+			height: 44px;
+			padding: 0;
+			border: none;
+			border-radius: 50%;
+			background: none;
+			color: var(--text-muted);
+			cursor: pointer;
+
+			&:hover,
+			&[aria-pressed='true'] {
+				background: color-mix(in srgb, var(--text-body) 14%, transparent);
+			}
+			&:focus-visible {
+				outline: 2px solid var(--chat-unread);
+				outline-offset: -2px;
+			}
+			// Eight buttons must fit the narrowest phones.
+			@media (max-width: 385px) {
+				width: 36px;
+			}
+		}
+		.picker__emoji {
+			font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+			font-size: 1.6rem;
+			line-height: 1;
+		}
+	}
+</style>

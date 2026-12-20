@@ -107,6 +107,16 @@ export function canPost(
 	return isActiveRole(roleAtGroup) || isAdminRole(roleAtCommunity);
 }
 
+/** Whoever belongs to the group may react, also in Announcements. */
+export function canReact(
+	roleAtGroup: Role | undefined | null,
+	roleAtCommunity: Role | undefined | null,
+): boolean {
+	if (roleAtGroup === Role.banned || roleAtCommunity === Role.banned) return false;
+
+	return isActiveRole(roleAtGroup) || isAdminRole(roleAtCommunity);
+}
+
 /** v1: only community admins create groups in it. [guess, see spec §7 Q4] */
 export function canCreateGroup(roleAtCommunity: Role | undefined | null): boolean {
 	return isAdminRole(roleAtCommunity);

@@ -53,5 +53,12 @@
   "Join community and group": "الانضمام إلى المجتمع والمجموعة",
   "Ask to join the community": "طلب الانضمام إلى المجتمع",
   "Not now": "ليس الآن",
-  "Your request to join the community is waiting for an admin.": "طلبك للانضمام إلى المجتمع بانتظار موافقة المشرف."
+  "Your request to join the community is waiting for an admin.": "طلبك للانضمام إلى المجتمع بانتظار موافقة المشرف.",
+  "Public questions": "أسئلة عامة",
+  "Discussions that anyone can read": "نقاشات يمكن للجميع قراءتها",
+  "Dark mode": "الوضع الداكن",
+  "Profile": "الملف الشخصي",
+  "Signing out…": "جارٍ تسجيل الخروج…",
+  "Sign in to chat with your groups and communities.": "سجّل الدخول للتحدث مع مجموعاتك ومجتمعاتك.",
+  "Read public questions without signing in": "قراءة الأسئلة العامة دون تسجيل الدخول"
 }

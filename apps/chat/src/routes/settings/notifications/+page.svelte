@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { t } from '$lib/i18n';
+	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import { NotificationFrequency, type NotificationSettings } from '@freedi/shared-types';
 	import type { PageData } from './$types';
 
@@ -74,12 +75,9 @@
 
 <svelte:head><title>{$t('Notification settings')}</title></svelte:head>
 
-<main class="settings">
-	<header class="settings__head">
-		<a class="settings__back" href="/">← {$t('Back')}</a>
-		<h1 class="settings__title">{$t('Notification settings')}</h1>
-	</header>
+<AppBar title={$t('Notification settings')} backHref="/settings" />
 
+<main class="settings">
 	<!-- Master mute -->
 	<section class="settings__card">
 		<label class="settings__row">
@@ -159,59 +157,37 @@
 		{:else if savedAt > 0 && !saving}
 			<span class="settings__msg settings__msg--ok">{$t('Saved')}</span>
 		{/if}
-		<button class="settings__save" onclick={save} disabled={saving}>
+		<button class="primary-btn" onclick={save} disabled={saving}>
 			{saving ? $t('Saving…') : $t('Save')}
 		</button>
 	</footer>
 </main>
 
 <style lang="scss">
-	@use '../../../styles/mixins' as *;
-
 	.settings {
-		max-width: 560px;
-		margin: 0 auto;
-		padding: var(--space-lg) var(--space-md);
+		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-md);
-
-		&__head {
-			display: flex;
-			flex-direction: column;
-			gap: var(--space-xs);
-		}
-		&__back {
-			font-size: 0.85rem;
-			color: var(--text-muted);
-			&:hover {
-				color: var(--accent);
-				text-decoration: none;
-			}
-		}
-		&__title {
-			margin: 0;
-			font-size: 1.3rem;
-			@include text-gradient;
-		}
+		gap: var(--space-sm);
+		padding-bottom: var(--space-xl);
+		background: var(--chat-wallpaper);
 
 		&__card {
-			@include glass;
-			border-radius: var(--radius-md);
+			margin: 0;
 			padding: var(--space-sm) var(--space-md);
 			display: flex;
 			flex-direction: column;
-			border: 1px solid var(--glass-border);
+			border: none;
+			background: var(--chat-bar);
 
 			&--off {
 				opacity: 0.55;
 			}
 		}
 		&__legend {
-			font-size: 0.78rem;
-			font-weight: 700;
-			text-transform: uppercase;
-			letter-spacing: 0.04em;
+			float: inline-start; // keeps the legend inside the card
+			font-size: 0.85rem;
+			font-weight: 600;
 			color: var(--text-muted);
 			padding: var(--space-xs) 0;
 		}
@@ -303,6 +279,7 @@
 			align-items: center;
 			justify-content: flex-end;
 			gap: var(--space-md);
+			padding: var(--space-sm) var(--space-md);
 		}
 		&__msg {
 			font-size: 0.82rem;
@@ -311,19 +288,6 @@
 			}
 			&--error {
 				color: var(--critique);
-			}
-		}
-		&__save {
-			@include pill-button;
-			padding: 8px 22px;
-			background: var(--accent-gradient);
-			color: #fff;
-			border: none;
-			font-weight: 600;
-
-			&:disabled {
-				opacity: 0.6;
-				cursor: default;
 			}
 		}
 	}

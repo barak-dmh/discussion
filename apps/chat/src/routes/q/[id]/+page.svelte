@@ -15,6 +15,8 @@
 	import { subscribeToConversation } from '$lib/realtime';
 	import { reconcileOptimistic } from '$lib/stores/evaluations.svelte';
 	import { t, tp } from '$lib/i18n';
+	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import NotificationBell from '$lib/components/notifications/NotificationBell.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -82,6 +84,7 @@
 	// one level at a time. On desktop this stays inactive (full nesting).
 	let isMobile = $state(false);
 	let focusStack = $state<string[]>([]);
+	let threadEl: HTMLElement | undefined = $state();
 	const focusedId = $derived(focusStack[focusStack.length - 1] ?? null);
 
 	function findNode(nodes: TreeNode[], id: string): TreeNode | null {
@@ -108,7 +111,7 @@
 
 	function focusOn(id: string) {
 		focusStack = [...focusStack, id];
-		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+		threadEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 	}
 
 	function focusBack() {
@@ -160,7 +163,7 @@
 </script>
 
 <svelte:head>
-	<title>{root.statement} — {$t('Dialectical Chat')}</title>
+	<title>{root.statement} — WizCol-Chat</title>
 	<meta name="description" content={root.statement.slice(0, 160)} />
 	{#if !data.indexable}
 		<meta name="robots" content="noindex" />
@@ -171,35 +174,28 @@
 	{/if}
 </svelte:head>
 
-<main class="page">
-	<nav class="breadcrumb">
-		{#if data.parent}
-			<a href={`/q/${data.parent.statementId}`} title={data.parent.statement}>
-				← {data.parent.statement.length > 48
-					? `${data.parent.statement.slice(0, 48)}…`
-					: data.parent.statement}
-			</a>
-		{:else}
-			<a href="/questions">← {$t('All questions')}</a>
-		{/if}
-	</nav>
+<AppBar
+	title={data.parent?.statement ?? $t('Question')}
+	titleHref={data.parent ? `/q/${data.parent.statementId}` : undefined}
+	backHref={data.parent ? `/q/${data.parent.statementId}` : '/questions'}
+	subtitle={`${$tp(options.length === 1 ? '{{count}} option' : '{{count}} options', {
+		count: options.length,
+	})} · ${$tp(commentCount === 1 ? '{{count}} comment' : '{{count}} comments', {
+		count: commentCount,
+	})}`}
+>
+	{#snippet actions()}
+		{#if data.user}<NotificationBell />{/if}
+	{/snippet}
+</AppBar>
 
+<main class="question">
 	<div class="conversation">
 		<header class="conversation__header">
-			<h1 class="conversation__title">{root.statement}</h1>
-			<div class="conversation__meta muted">
-				<span
-					>{$tp(options.length === 1 ? '{{count}} option' : '{{count}} options', {
-						count: options.length,
-					})}</span
-				>
-				<span
-					>· {$tp(commentCount === 1 ? '{{count}} comment' : '{{count}} comments', {
-						count: commentCount,
-					})}</span
-				>
-				<span>· {$tp('by {{name}}', { name: root.creator?.displayName ?? $t('Anonymous') })}</span>
-			</div>
+			<h2 class="conversation__title" dir="auto">{root.statement}</h2>
+			<p class="conversation__meta muted">
+				{$tp('by {{name}}', { name: root.creator?.displayName ?? $t('Anonymous') })}
+			</p>
 			<ConvergenceMeter value={root.convergenceIndex ?? 0} />
 			{#if data.signedIn}
 				<div class="conversation__follow">
@@ -208,7 +204,7 @@
 			{/if}
 		</header>
 
-		<section class="conversation__thread" aria-label={$t('Answers and evidence')}>
+		<section class="conversation__thread" bind:this={threadEl} aria-label={$t('Answers and evidence')}>
 			{#if focusedNode}
 				<div class="conversation__focus">
 					<button class="conversation__back" onclick={focusBack}>
@@ -324,54 +320,50 @@
 </main>
 
 <style lang="scss">
-	@use '../../../styles/mixins' as *;
-
-	.breadcrumb {
-		font-size: 0.85rem;
-		margin-bottom: var(--space-md);
+	.question {
+		flex: 1;
+		display: flex;
+		background: var(--chat-wallpaper);
 	}
 
-	// One cohesive floating "conversation window" (reference chat-container):
-	// glass panel, a header, a slightly inset thread area, and a footer composer.
+	// The question on top, the answers below it, and the composer pinned to the bottom.
 	.conversation {
-		@include glass;
-		@include slide-up;
-		border-radius: var(--radius-lg);
-		// `clip` (not `hidden`) so the sticky footer below still sticks —
-		// overflow:hidden would turn the card into the sticky containing
-		// scrollport and pin the footer to the card instead of the viewport.
-		overflow: clip;
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
 
 		&__header {
-			padding: var(--space-lg);
-			border-bottom: 1px solid var(--glass-border);
-			background: var(--header-tint);
+			padding: var(--space-md);
+			background: var(--chat-bar);
+			border-bottom: 1px solid var(--chat-divider);
 		}
 		&__title {
-			font-size: 1.6rem;
-			margin-bottom: var(--space-sm);
+			font-size: 1.25rem;
+			line-height: 1.35;
+			margin-bottom: var(--space-xs);
 		}
 		&__meta {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--space-xs);
 			font-size: 0.85rem;
-			margin-bottom: var(--space-md);
+			margin: 0 0 var(--space-sm);
 		}
 		&__follow {
 			margin-top: var(--space-sm);
 		}
 
 		&__thread {
-			padding: var(--space-md) var(--space-lg) var(--space-lg);
-			background: var(--inset);
+			flex: 1;
+			scroll-margin-top: 56px;
+			margin: var(--space-sm) 0;
+			padding: var(--space-md);
+			background: var(--chat-bar);
 		}
 
 		// Focus-mode header (mobile deep-thread drill-in): a Back button + label,
 		// sticky to the top of the thread so it stays reachable while scrolling.
 		&__focus {
 			position: sticky;
-			top: 0;
+			top: 56px; // below the app bar
 			z-index: 5;
 			display: flex;
 			align-items: center;
@@ -379,9 +371,8 @@
 			gap: var(--space-md);
 			margin: calc(var(--space-sm) * -1) calc(var(--space-md) * -1) var(--space-md);
 			padding: var(--space-sm) var(--space-md);
-			background: var(--inset);
-			backdrop-filter: blur(var(--glass-blur));
-			border-bottom: 1px solid var(--glass-border);
+			background: var(--chat-bar);
+			border-bottom: 1px solid var(--chat-divider);
 		}
 		&__back {
 			display: inline-flex;
@@ -462,14 +453,14 @@
 		}
 
 		// FB-style: the comment box stays pinned to the viewport bottom while
-		// long threads scroll behind it (sticky within the conversation card).
+		// long threads scroll behind it (sticky within the shell).
 		&__footer {
 			position: sticky;
 			bottom: 0;
 			z-index: 6;
-			padding: var(--space-md) var(--space-lg);
-			border-top: 1px solid var(--glass-border);
-			background: var(--bg-card);
+			padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom));
+			border-top: 1px solid var(--chat-divider);
+			background: var(--chat-bar);
 		}
 	}
 
@@ -478,17 +469,6 @@
 	// is rendered last so its left-fanning menu stays inside the card.
 	@media (max-width: 480px) {
 		.conversation {
-			&__header,
-			&__thread,
-			&__footer {
-				padding: var(--space-md);
-			}
-			&__thread {
-				padding-top: var(--space-sm);
-			}
-			&__title {
-				font-size: 1.3rem;
-			}
 			&__tools {
 				gap: var(--space-sm);
 			}

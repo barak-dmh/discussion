@@ -22,13 +22,6 @@
 	animation: chat-fade-in 0.3s ease-out both;
 }
 
-@mixin text-gradient {
-	background: var(--accent-gradient);
-	-webkit-background-clip: text;
-	background-clip: text;
-	-webkit-text-fill-color: transparent;
-}
-
 @mixin pill-button {
 	border: none;
 	border-radius: var(--radius-pill);

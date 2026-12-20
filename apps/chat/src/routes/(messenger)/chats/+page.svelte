@@ -50,6 +50,7 @@
 		<button class="icon-btn" onclick={toggleSearch} aria-label={$t('Search')} aria-expanded={searching}>
 			<Icon name={searching ? 'close' : 'search'} />
 		</button>
+		<a class="icon-btn" href="/settings" aria-label={$t('Settings')}><Icon name="settings" /></a>
 	{/snippet}
 </AppBar>
 
@@ -110,21 +111,6 @@
 <BottomTabs active="chats" />
 
 <style lang="scss">
-	.icon-btn {
-		display: grid;
-		place-items: center;
-		width: 40px;
-		height: 40px;
-		border: none;
-		border-radius: 50%;
-		background: none;
-		color: var(--text-body);
-		cursor: pointer;
-
-		&:hover {
-			background: var(--chat-row-hover);
-		}
-	}
 	.search {
 		display: flex;
 		align-items: center;

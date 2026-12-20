@@ -53,5 +53,12 @@
   "Join community and group": "پیوستن به جامعه و گروه",
   "Ask to join the community": "درخواست پیوستن به جامعه",
   "Not now": "الان نه",
-  "Your request to join the community is waiting for an admin.": "درخواست شما برای پیوستن به جامعه منتظر تأیید مدیر است."
+  "Your request to join the community is waiting for an admin.": "درخواست شما برای پیوستن به جامعه منتظر تأیید مدیر است.",
+  "Public questions": "پرسش‌های عمومی",
+  "Discussions that anyone can read": "بحث‌هایی که همه می‌توانند بخوانند",
+  "Dark mode": "حالت تاریک",
+  "Profile": "نمایه",
+  "Signing out…": "در حال خروج…",
+  "Sign in to chat with your groups and communities.": "برای گفتگو با گروه‌ها و انجمن‌های خود وارد شوید.",
+  "Read public questions without signing in": "خواندن پرسش‌های عمومی بدون ورود"
 }

@@ -11,6 +11,7 @@
   },
   "scripts": {
     "postinstall": "node scripts/build-packages.mjs",
+    "setup": "node scripts/setup.mjs",
     "start": "node scripts/start.mjs",
     "dev:emulators": "npm run dev:emulators --workspace apps/chat",
     "test": "npm test --workspace apps/chat",

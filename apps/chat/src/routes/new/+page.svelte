@@ -1,10 +1,13 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
+	import { enhance } from '$app/forms';
+	import { submitOnce } from '$lib/actions/submitOnce.svelte';
 	import { t } from '$lib/i18n';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
+	const creating = submitOnce();
 	let textareaEl: HTMLTextAreaElement | undefined = $state();
 
 	$effect(() => {
@@ -22,7 +25,7 @@
 <main class="new">
 	<p class="muted">{$t('Ask something people can answer with options, then debate with evidence.')}</p>
 
-	<form method="POST" class="new__form">
+	<form method="POST" class="new__form" use:enhance={creating.submit}>
 		<textarea
 			bind:this={textareaEl}
 			name="text"
@@ -42,7 +45,7 @@
 		{#if form?.error}<p class="new__error">{form.error}</p>{/if}
 		{#if !data.signedIn}<p class="muted">{$t("You'll be asked to sign in to create it.")}</p>{/if}
 
-		<button type="submit" class="primary-btn new__submit">{$t('Create question')}</button>
+		<button type="submit" class="primary-btn new__submit" disabled={creating.busy}>{$t('Create question')}</button>
 	</form>
 </main>
 

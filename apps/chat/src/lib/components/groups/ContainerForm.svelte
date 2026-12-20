@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { submitOnce } from '$lib/actions/submitOnce.svelte';
 	import { t } from '$lib/i18n';
 
 	let {
@@ -7,6 +9,7 @@
 		submitLabel,
 	}: { kind: 'community' | 'group'; error?: string | null; submitLabel: string } = $props();
 
+	const creating = submitOnce();
 	let nameEl: HTMLInputElement | undefined = $state();
 
 	$effect(() => {
@@ -14,7 +17,7 @@
 	});
 </script>
 
-<form method="POST" class="container-form">
+<form method="POST" class="container-form" use:enhance={creating.submit}>
 	<label class="container-form__field">
 		<span>{$t('Name')}</span>
 		<input bind:this={nameEl} name="name" required maxlength="80" autocomplete="off" />
@@ -41,7 +44,7 @@
 
 	{#if error}<p class="container-form__error" role="alert">{error}</p>{/if}
 
-	<button type="submit" class="container-form__submit">{submitLabel}</button>
+	<button type="submit" class="primary-btn container-form__submit" disabled={creating.busy}>{submitLabel}</button>
 </form>
 
 <style lang="scss">
@@ -85,13 +88,5 @@
 	}
 	.container-form__submit {
 		justify-self: start;
-		padding: var(--space-sm) var(--space-lg);
-		border: none;
-		border-radius: var(--radius-pill);
-		background: var(--chat-unread);
-		color: var(--text-inverse);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
 	}
 </style>

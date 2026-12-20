@@ -1,0 +1,44 @@
+/**
+ * Stand-in for Freedi-app's Cloud Functions, for a developer's own Firebase
+ * project (Cloud Functions need a paid plan). Keeps the chat list's preview,
+ * order and unread badges right, and the number of options on a question.
+ *
+ * Only `npm start` turns it on. With real functions it must stay off, or
+ * every message would count twice.
+ */
+import { FieldValue } from 'firebase-admin/firestore';
+import { Collections, StatementType, statementToSimpleStatement } from '@freedi/shared-types';
+import type { Statement } from '@freedi/shared-types';
+import { env } from '$env/dynamic/private';
+import { subscriptionIdOf } from '$lib/groups/model';
+import { adminDb } from './firebaseAdmin';
+
+const isOn = (): boolean => env.CHAT_WITHOUT_FUNCTIONS === 'true';
+
+export async function afterGroupMessage(message: Statement): Promise<void> {
+	if (!isOn()) return;
+	const now = Date.now();
+	const batch = adminDb.batch();
+	batch.update(adminDb.collection(Collections.statements).doc(message.parentId), {
+		descendantMessageCount: FieldValue.increment(1),
+		lastSubStatements: [statementToSimpleStatement(message)],
+		lastChildUpdate: now,
+		lastUpdate: now,
+	});
+	// A community admin may write in a group without being a member of it.
+	const ownSubscription = adminDb
+		.collection(Collections.statementsSubscribe)
+		.doc(subscriptionIdOf(message.creatorId, message.parentId));
+	if ((await ownSubscription.get()).exists) {
+		batch.update(ownSubscription, { seenMessageCount: FieldValue.increment(1) });
+	}
+	await batch.commit();
+}
+
+export async function afterReply(reply: Statement): Promise<void> {
+	if (!isOn() || reply.statementType !== StatementType.option) return;
+	await adminDb
+		.collection(Collections.statements)
+		.doc(reply.parentId)
+		.update({ optionCount: FieldValue.increment(1) });
+}

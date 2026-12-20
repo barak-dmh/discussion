@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Rules for a developer's OWN Firebase project. `npm run setup` installs them.
+// The shared projects use Freedi-app's rules; never deploy this file there.
+//
+// The chat writes only through its server, which skips these rules. The browser
+// just listens for updates, so everything here is read-only.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function roleAt(id) {
+      let path = /databases/$(database)/documents/statementsSubscribe/$(request.auth.uid + '--' + id);
+      return exists(path) ? get(path).data.get('role', '') : '';
+    }
+    // `accessScope` is 'open', or the id of the private group that a message is in.
+    function isHost(scope) {
+      let level = get(/databases/$(database)/documents/statements/$(scope)).data;
+      return roleAt(level.topParentId) in ['admin', 'statement-creator'];
+    }
+    function mayRead(scope) {
+      return scope == 'open' ||
+             roleAt(scope) in ['member', 'admin', 'statement-creator'] ||
+             (!(roleAt(scope) in ['banned', 'waiting']) && isHost(scope));
+    }
+
+    match /statements/{id} {
+      allow read: if request.auth != null && mayRead(resource.data.accessScope);
+    }
+    match /inAppNotifications/{id} {
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+  }
+}

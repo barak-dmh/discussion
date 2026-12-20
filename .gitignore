@@ -156,9 +156,11 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
-# Discussion: secret key for the shared test database. NEVER commit it.
-freedi-test-key*.json
+# Secret Firebase keys. NEVER commit one.
+firebase-key*.json
+*firebase-adminsdk*.json
 *service-account*.json
+freedi-test-key*.json
 # Public settings of the shared test project (no secrets)
 !.env.freedi-test
 # Built server copied in before a deploy

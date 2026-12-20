@@ -6,7 +6,12 @@ A chat app with communities, groups and structured discussions.
 
 ## Run it on your computer
 
-You need [Node 22 or newer](https://nodejs.org) and [Git](https://git-scm.com).
+The app on your computer uses a Firebase project of your own. It's free, and nothing you do
+there can harm anyone else. You do this part once.
+
+You need [Node 22 or newer](https://nodejs.org), [Git](https://git-scm.com), and a Google account.
+
+### 1. Get the code
 
 1. Make your own copy on GitHub: open <https://github.com/delib-org/discussion/fork> and
    click **Create fork**.
@@ -19,21 +24,51 @@ You need [Node 22 or newer](https://nodejs.org) and [Git](https://git-scm.com).
    npm install
    ```
 
-3. Ask Tal for the file `freedi-test-key.json` and put it in the `discussion` folder.
+### 2. Create your Firebase project
 
-   This file is a password. Don't post it in a chat group, and never add it to Git.
+1. Open <https://console.firebase.google.com> and create a new project. Any name works, for
+   example `my-chat`. You don't need Google Analytics. Don't use a project that another app uses.
 
-4. Start the app:
+2. Turn on Google sign-in: open **Authentication**, click **Get started**, choose **Google**,
+   switch it on, choose your email, and save.
+
+3. Download your key: click the gear, then **Project settings**, then **Service accounts**,
+   then **Generate new private key**.
+
+4. Move the file you downloaded into the `discussion` folder.
+
+   This file is the password to your project. Don't send it to anyone, and never add it to Git.
+
+### 3. Connect and start
+
+1. Connect the app to your project. If a browser window opens, sign in with the same Google account:
+
+   ```
+   npm run setup
+   ```
+
+2. Start the app:
 
    ```
    npm start
    ```
 
-5. Open <http://localhost:3005>. When you change the code, the page updates by itself.
+3. Open <http://localhost:3005>. When you change the code, the page updates by itself.
 
-The whole team shares one test database. What you write on your computer also appears
-on the test site and on everyone else's screen. Use only made-up content, and don't
-delete things that other people made.
+From now on you only need `npm start`.
+
+**To chat with yourself**, open the app in a second browser, or in a private window, and sign in
+with another Google account.
+
+### What is different in your own project
+
+These need Cloud Functions, which a free project doesn't have. Try them on the
+[test site](https://freedi-test-chat.web.app):
+
+- AI summaries and suggested revisions
+- scores that update after people vote or add evidence
+- new notifications, and push messages to your phone
+- private invite links to a question
 
 ## Make a change
 
@@ -86,6 +121,7 @@ what you did, what happened and what you expected.
 | `apps/chat/src/routes` | The screens. The folder name is the web address. |
 | `apps/chat/src/lib/components` | The parts that screens are built from |
 | `apps/chat/src/lib/server` | Code that reads and writes the database |
+| `dev-project` | Database rules for developers' own projects |
 | `packages` | Code copied from Freedi-app. Don't change it here. |
 | `functions/src/chat` | A copy of the chat's background functions. The ones that run are in [Freedi-app](https://github.com/delib-org/Freedi-app). |
 
@@ -93,9 +129,12 @@ what you did, what happened and what you expected.
 
 | What you see | What to do |
 |---|---|
-| `freedi-test-key.json is missing` | Do step 3 of "Run it on your computer" |
+| `There is no key file yet` | Do "Create your Firebase project", steps 3 and 4 |
+| `Google sign-in is not turned on yet` | Do "Create your Firebase project", step 2, and run `npm run setup` again |
 | `Port 3005 is already in use` | The app is already running in another window. Close that one. |
 | `Cannot find package` or `Cannot find module` | Run `npm install` again |
+| `The query requires an index` | The database is still getting ready. Wait 5 minutes and reload the page. |
+| Anything else in `npm run setup` | Run it again. It's safe to repeat. |
 
 ## For maintainers
 

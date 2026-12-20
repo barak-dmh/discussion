@@ -7,8 +7,10 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { KEY_NAME, SHARED_PROJECTS, checkNode, keyFile, projectOfEnv, projectOfKey, root, stop } from './lib.mjs';
+import { updateCopy } from './update.mjs';
 
 checkNode();
+updateCopy();
 if (!existsSync(path.join(root, 'node_modules', 'vite'))) stop('Run this first:  npm install');
 
 const env = { ...process.env, VITE_USE_EMULATORS: 'false' };

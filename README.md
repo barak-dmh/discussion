@@ -55,7 +55,18 @@ You need [Node 22 or newer](https://nodejs.org), [Git](https://git-scm.com), and
 
 3. Open <http://localhost:3005>. When you change the code, the page updates by itself.
 
-From now on you only need `npm start`.
+From now on you only need `npm start`. It also brings in the newest version from the team.
+
+### If you see an old version
+
+Stop the app with Ctrl+C. In the `discussion` folder, run these once:
+
+```
+git switch main
+git pull --no-rebase https://github.com/delib-org/discussion.git main
+npm install
+npm start
+```
 
 **To chat with yourself**, open the app in a second browser, or in a private window, and sign in
 with another Google account.
@@ -72,12 +83,11 @@ These need Cloud Functions, which a free project doesn't have. Try them on the
 
 ## Make a change
 
-1. Get the latest code. On your fork's GitHub page click **Sync fork**, then **Update branch**.
-   Then, on your computer:
+1. Get the latest code:
 
    ```
    git switch main
-   git pull
+   git pull --no-rebase https://github.com/delib-org/discussion.git main
    npm install
    ```
 
@@ -131,6 +141,7 @@ what you did, what happened and what you expected.
 |---|---|
 | `There is no key file yet` | Do "Create your Firebase project", steps 3 and 4 |
 | `Google sign-in is not turned on yet` | Do "Create your Firebase project", step 2, and run `npm run setup` again |
+| The app looks old, or a fix is missing | Do "If you see an old version" above |
 | `Port 3005 is already in use` | The app is already running in another window. Close that one. |
 | `Cannot find package` or `Cannot find module` | Run `npm install` again |
 | `The query requires an index` | The database is still getting ready. Wait 5 minutes and reload the page. |

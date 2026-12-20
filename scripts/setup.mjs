@@ -8,11 +8,13 @@ import { chmodSync, copyFileSync, existsSync, readdirSync, renameSync, writeFile
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { KEY_NAME, SHARED_PROJECTS, checkNode, envFile, keyFile, projectOfEnv, projectOfKey, root, stop } from './lib.mjs';
+import { updateCopy } from './update.mjs';
 
 const LOCATION = 'eur3';
 const APP_NAME = 'chat-local';
 
 checkNode();
+updateCopy();
 const project = findKey();
 if (SHARED_PROJECTS.includes(project)) {
 	stop(`"${project}" is shared by the whole team. Use a Firebase project of your own.`);

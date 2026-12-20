@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData, ActionData } from './$types';
 	import { t } from '$lib/i18n';
+	import AppBar from '$lib/components/messenger/AppBar.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -12,13 +13,13 @@
 </script>
 
 <svelte:head>
-	<title>{$t('Start a question — Dialectical Chat')}</title>
+	<title>{$t('Start a question')} — WizCol-Chat</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="page new">
-	<nav class="breadcrumb"><a href="/questions">← {$t('All questions')}</a></nav>
-	<h1>{$t('Start a question')}</h1>
+<AppBar title={$t('Start a question')} backHref="/questions" />
+
+<main class="new">
 	<p class="muted">{$t('Ask something people can answer with options, then debate with evidence.')}</p>
 
 	<form method="POST" class="new__form">
@@ -41,14 +42,14 @@
 		{#if form?.error}<p class="new__error">{form.error}</p>{/if}
 		{#if !data.signedIn}<p class="muted">{$t("You'll be asked to sign in to create it.")}</p>{/if}
 
-		<button type="submit" class="new__submit">{$t('Create question')}</button>
+		<button type="submit" class="primary-btn new__submit">{$t('Create question')}</button>
 	</form>
 </main>
 
 <style lang="scss">
-	.breadcrumb {
-		font-size: 0.85rem;
-		margin-bottom: var(--space-md);
+	.new {
+		flex: 1;
+		padding: var(--space-lg) var(--space-md);
 	}
 	.new__form {
 		display: grid;
@@ -85,13 +86,6 @@
 		color: var(--critique);
 	}
 	.new__submit {
-		background: var(--accent);
-		color: var(--text-inverse);
-		border: none;
-		border-radius: var(--radius-pill);
-		padding: var(--space-sm) var(--space-xl);
-		font-weight: 600;
-		cursor: pointer;
 		justify-self: start;
 	}
 </style>

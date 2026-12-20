@@ -5,6 +5,9 @@
 	import { auth } from '$lib/firebaseClient';
 	import { safeRedirectPath } from '$lib/safeRedirect';
 	import { t } from '$lib/i18n';
+	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import Icon from '$lib/components/messenger/Icon.svelte';
+	import WelcomeCard from '$lib/components/messenger/WelcomeCard.svelte';
 
 	// Lazy Google sign-in (§6.4). Never gates reading; draft-preserving — returns
 	// to the page the user was on (and the parent they were replying to).
@@ -41,49 +44,23 @@
 </script>
 
 <svelte:head>
-	<title>{$t('Sign in — Dialectical Chat')}</title>
+	<title>{$t('Sign in')} — WizCol-Chat</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="page signin">
-	<h1>{$t('Sign in')}</h1>
-	<p class="muted">{$t('Reading is always open. Sign in to post answers, evidence, and votes.')}</p>
-	<button class="signin__btn" onclick={signIn} disabled={busy}>
-		{busy ? $t('Signing in…') : $t('Continue with Google')}
-	</button>
-	{#if errorMsg}
-		<p class="signin__error">{errorMsg}</p>
-	{/if}
-	<a class="muted signin__skip" href={skipTo}>{$t('Back without signing in')}</a>
-</main>
+<AppBar title="WizCol-Chat">
+	{#snippet actions()}
+		<a class="icon-btn" href="/settings" aria-label={$t('Settings')}><Icon name="settings" /></a>
+	{/snippet}
+</AppBar>
 
-<style lang="scss">
-	.signin {
-		max-width: 420px;
-		text-align: center;
-		&__btn {
-			margin-top: var(--space-lg);
-			background: var(--accent);
-			color: var(--text-inverse);
-			border: none;
-			border-radius: var(--radius-pill);
-			padding: var(--space-sm) var(--space-xl);
-			font-weight: 600;
-			font-size: 1rem;
-			cursor: pointer;
-			&:disabled {
-				opacity: 0.6;
-				cursor: default;
-			}
-		}
-		&__error {
-			color: var(--critique);
-			margin-top: var(--space-md);
-		}
-		&__skip {
-			display: block;
-			margin-top: var(--space-lg);
-			font-size: 0.85rem;
-		}
-	}
-</style>
+<WelcomeCard
+	title={$t('Sign in')}
+	text={$t('Sign in to chat with your groups and communities.')}
+	action={busy ? $t('Signing in…') : $t('Continue with Google')}
+	{busy}
+	error={errorMsg}
+	onclick={signIn}
+>
+	<a href={skipTo}>{$t('Read public questions without signing in')}</a>
+</WelcomeCard>

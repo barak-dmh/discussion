@@ -4,6 +4,8 @@
 	import { goto } from '$app/navigation';
 	import { auth, functionsClient } from '$lib/firebaseClient';
 	import { t } from '$lib/i18n';
+	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import WelcomeCard from '$lib/components/messenger/WelcomeCard.svelte';
 
 	// Private invite redeem (§2). Lazy Google sign-in → mint session cookie →
 	// call the `redeemInvite` callable → land in the private conversation.
@@ -42,39 +44,17 @@
 </script>
 
 <svelte:head>
-	<title>{$t('Join private conversation — Dialectical Chat')}</title>
+	<title>{$t("You've been invited")} — WizCol-Chat</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="page invite">
-	<h1>{$t("You've been invited")}</h1>
-	<p class="muted">{$t('Sign in with Google to join this private conversation.')}</p>
-	<button class="invite__btn" onclick={redeem} disabled={busy}>
-		{busy ? $t('Joining…') : $t('Accept invite')}
-	</button>
-	{#if errorMsg}<p class="invite__error">{errorMsg}</p>{/if}
-</main>
+<AppBar title="WizCol-Chat" />
 
-<style lang="scss">
-	.invite {
-		max-width: 420px;
-		text-align: center;
-		&__btn {
-			margin-top: var(--space-lg);
-			background: var(--accent);
-			color: var(--text-inverse);
-			border: none;
-			border-radius: var(--radius-pill);
-			padding: var(--space-sm) var(--space-xl);
-			font-weight: 600;
-			cursor: pointer;
-			&:disabled {
-				opacity: 0.6;
-			}
-		}
-		&__error {
-			color: var(--critique);
-			margin-top: var(--space-md);
-		}
-	}
-</style>
+<WelcomeCard
+	title={$t("You've been invited")}
+	text={$t('Sign in with Google to join this private conversation.')}
+	action={busy ? $t('Joining…') : $t('Accept invite')}
+	{busy}
+	error={errorMsg}
+	onclick={redeem}
+/>

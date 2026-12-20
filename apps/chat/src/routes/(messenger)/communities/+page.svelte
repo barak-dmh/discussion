@@ -16,7 +16,11 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<AppBar title={$t('Communities')} />
+<AppBar title={$t('Communities')}>
+	{#snippet actions()}
+		<a class="icon-btn" href="/settings" aria-label={$t('Settings')}><Icon name="settings" /></a>
+	{/snippet}
+</AppBar>
 
 <main class="communities">
 	<section class="communities__card">

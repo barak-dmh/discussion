@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Secret Firebase keys. NEVER commit one.
+firebase-key*.json
+*firebase-adminsdk*.json
+*service-account*.json
+freedi-test-key*.json
+# Public settings of the shared test project (no secrets)
+!.env.freedi-test
+# Built server copied in before a deploy
+site/chat-build/

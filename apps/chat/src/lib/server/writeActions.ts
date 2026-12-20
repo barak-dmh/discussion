@@ -19,6 +19,7 @@ import {
 import type { Statement, User } from '@freedi/shared-types';
 import { assertAllowedEdge } from '@freedi/evidence';
 import { adminDb } from './firebaseAdmin';
+import { afterReply } from './withoutFunctions';
 import { toNodeKind, resolveKind, composerChoicesFor, type ComposerChoice } from '$lib/chat/node';
 import { getStatement, isInGroupTree } from './conversation';
 
@@ -156,6 +157,7 @@ export async function sendMessage(user: SessionUser, input: SendMessageInput): P
 	// Bump lastActivityAt up the ancestry (the heavy recompute is the function's
 	// job; this keeps discovery/ordering fresh immediately).
 	await bumpActivity([...(parent.parents ?? []), parentId], now);
+	await afterReply(statement);
 
 	return statement;
 }

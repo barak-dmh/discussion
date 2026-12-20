@@ -1,0 +1,14 @@
+{
+  "name": "chat-test-site",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "@sentry/sveltekit": "^10.57.0",
+    "firebase-admin": "^13.6.0",
+    "firebase-functions": "^6.3.2"
+  }
+}

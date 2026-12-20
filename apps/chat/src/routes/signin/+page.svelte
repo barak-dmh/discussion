@@ -12,6 +12,8 @@
 	let errorMsg = $state('');
 
 	const redirectTo = $derived(safeRedirectPath(page.url.searchParams.get('redirectTo'), '/'));
+	// Chats and communities need an account, so going "back" there would only return here.
+	const skipTo = $derived(/^\/(q|u|questions)(\/|$)/.test(redirectTo) ? redirectTo : '/questions');
 
 	async function signIn() {
 		busy = true;
@@ -52,7 +54,7 @@
 	{#if errorMsg}
 		<p class="signin__error">{errorMsg}</p>
 	{/if}
-	<a class="muted signin__skip" href={redirectTo}>{$t('Back without signing in')}</a>
+	<a class="muted signin__skip" href={skipTo}>{$t('Back without signing in')}</a>
 </main>
 
 <style lang="scss">

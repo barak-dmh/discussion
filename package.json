@@ -1,0 +1,23 @@
+{
+  "name": "discussion",
+  "private": true,
+  "description": "WizCol chat: communities, groups and structured discussions",
+  "workspaces": [
+    "apps/chat",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "postinstall": "node scripts/build-packages.mjs",
+    "setup": "node scripts/setup.mjs",
+    "start": "node scripts/start.mjs",
+    "dev:emulators": "npm run dev:emulators --workspace apps/chat",
+    "test": "npm test --workspace apps/chat",
+    "check": "npm run check --workspace apps/chat",
+    "build": "npm run build --workspace apps/chat",
+    "build:site": "npm run build:test-site --workspace apps/chat && node scripts/prepare-site.mjs",
+    "deploy:site": "npm test && npm run build:site && npm --prefix site install && firebase deploy --project freedi-test --only functions:chat-site,hosting"
+  }
+}

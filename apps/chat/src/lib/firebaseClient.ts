@@ -35,8 +35,11 @@ let authPromise: Promise<Auth> | null = null;
 let functionsPromise: Promise<Functions> | null = null;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-const isLocalhost = (): boolean =>
-	typeof window !== 'undefined' && LOCAL_HOSTS.has(window.location.hostname);
+/** `npm start` sets this to 'false', so localhost uses a real Firebase project. */
+const useEmulators = (): boolean =>
+	import.meta.env.VITE_USE_EMULATORS !== 'false' &&
+	typeof window !== 'undefined' &&
+	LOCAL_HOSTS.has(window.location.hostname);
 
 async function getApp(): Promise<FirebaseApp> {
 	if (!appPromise) {
@@ -59,7 +62,7 @@ export async function firestore(): Promise<Firestore> {
 				'firebase/firestore'
 			);
 
-			if (isLocalhost()) {
+			if (useEmulators()) {
 				// Use 127.0.0.1 (not 'localhost'): browsers often resolve 'localhost'
 				// to IPv6 ::1, but the emulator listens on IPv4, so the listener never
 				// connects. Long polling additionally avoids the emulator's flaky
@@ -88,7 +91,7 @@ export async function auth(): Promise<Auth> {
 			const app = await getApp();
 			const { getAuth, connectAuthEmulator } = await import('firebase/auth');
 			const a = getAuth(app);
-			if (isLocalhost()) {
+			if (useEmulators()) {
 				try {
 					connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true });
 				} catch {
@@ -137,8 +140,7 @@ export async function firestoreAnon(): Promise<Firestore> {
 
 /**
  * Cloud Functions client for callables (AI summary/revision, invite redeem).
- * On localhost it targets the functions emulator (127.0.0.1:5001) so the real
- * functions run locally; in production it hits me-west1.
+ * With the emulators it targets 127.0.0.1:5001; otherwise it hits me-west1.
  */
 export async function functionsClient(): Promise<Functions> {
 	if (!functionsPromise) {
@@ -152,7 +154,7 @@ export async function functionsClient(): Promise<Functions> {
 
 			const { getFunctions, connectFunctionsEmulator } = await import('firebase/functions');
 			const fns = getFunctions(app, FUNCTIONS_REGION);
-			if (isLocalhost()) {
+			if (useEmulators()) {
 				try {
 					connectFunctionsEmulator(fns, '127.0.0.1', 5001);
 				} catch {

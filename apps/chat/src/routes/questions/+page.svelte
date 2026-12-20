@@ -49,7 +49,7 @@
 </main>
 
 <style lang="scss">
-	@use '../styles/mixins' as *;
+	@use '../../styles/mixins' as *;
 
 	.hero {
 		margin-bottom: var(--space-xl);

@@ -20,7 +20,7 @@
 </svelte:head>
 
 <main class="page">
-	<nav class="breadcrumb"><a href="/">← {$t('All questions')}</a></nav>
+	<nav class="breadcrumb"><a href="/questions">← {$t('All questions')}</a></nav>
 	<h1>{data.displayName}</h1>
 
 	<section>

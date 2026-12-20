@@ -3,7 +3,8 @@
  * rules — visibility is enforced in code, see `server/conversation.ts`) and for
  * verifying session cookies. Never imported by client code.
  *
- * In production on Cloud Functions, credentials are auto-detected. In dev it
+ * In production on Cloud Functions, credentials are auto-detected. `npm start` uses
+ * a real Firebase project (VITE_USE_EMULATORS=false). Any other dev run
  * targets the local emulators: the standard `FIRESTORE_EMULATOR_HOST` /
  * `FIREBASE_AUTH_EMULATOR_HOST` env vars are defaulted below, so `vite dev`
  * works no matter how it was launched. The client (firebaseClient.ts) connects
@@ -16,7 +17,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { env } from '$env/dynamic/private';
 import { dev } from '$app/environment';
 
-if (dev) {
+if (dev && import.meta.env.VITE_USE_EMULATORS !== 'false') {
 	// 127.0.0.1 (not localhost): the emulators listen on IPv4 only.
 	process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8081';
 	process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099';

@@ -180,7 +180,7 @@
 					: data.parent.statement}
 			</a>
 		{:else}
-			<a href="/">← {$t('All questions')}</a>
+			<a href="/questions">← {$t('All questions')}</a>
 		{/if}
 	</nav>
 

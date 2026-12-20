@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Statement } from '@freedi/shared-types';
 	import { isRTL, lang, t } from '$lib/i18n';
+	import { dirFor, textDirection } from '$lib/chat/direction';
 	import { clockTime } from '$lib/groups/dates';
 	import { senderColour, type Ticks } from '$lib/groups/conversation';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -36,15 +37,13 @@
 	let startY = 0;
 	let tracking = false;
 
-	const FIRST_STRONG = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]|([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])/;
-
 	const time = $derived(clockTime(message.createdAt, $lang));
 	// `dir="auto"` text that runs against the page puts its last line's free end on
 	// the other side, so the time gets a line of its own instead of a reserved gap.
 	const against = $derived.by(() => {
-		const strong = FIRST_STRONG.exec(message.statement);
+		const direction = textDirection(message.statement);
 
-		return strong !== null && (strong[1] !== undefined) !== isRTL($lang);
+		return direction !== null && (direction === 'rtl') !== isRTL($lang);
 	});
 	const colour = $derived(senderColour(message.creatorId));
 	const replyColour = $derived(senderColour(quotedSenderId ?? message.replyTo?.creatorDisplayName ?? ''));
@@ -113,7 +112,7 @@
 			</button>
 		{/if}
 
-		<span class="msg__text" dir="auto">{message.statement}<span class="msg__spacer" aria-hidden="true"></span></span>
+		<span class="msg__text" dir={dirFor(message.statement)}>{message.statement}<span class="msg__spacer" aria-hidden="true"></span></span>
 
 		<span class="msg__meta">
 			<time datetime={new Date(message.createdAt).toISOString()}>{time}</time>

@@ -3,7 +3,10 @@
 	import { StatementType } from '@freedi/shared-types';
 	import { composerChoicesFor, type ComposerChoice } from '$lib/chat/node';
 	import { formatLabeledLink, pastedUrl } from '$lib/chat/links';
+	import { insertAtCursor } from '$lib/chat/emoji';
 	import Avatar from './Avatar.svelte';
+	import EmojiPanel from './EmojiPanel.svelte';
+	import Icon from './messenger/Icon.svelte';
 	import { t } from '$lib/i18n';
 
 	// Context-aware composer (§4.1 / §6). Reads the parent's type to offer the
@@ -50,6 +53,8 @@
 	// (or confirming with no word) inserts the bare URL — it still renders as a
 	// clickable link, just without a friendly label.
 	let textarea = $state<HTMLTextAreaElement>();
+	let emojiOpen = $state(false);
+	const emojiId = $props.id();
 	let pendingUrl = $state<string | null>(null);
 	let linkLabel = $state('');
 
@@ -61,28 +66,23 @@
 		linkLabel = '';
 	}
 
-	function insertAtCursor(snippet: string) {
-		const el = textarea;
-		if (!el) return;
-		const start = el.selectionStart ?? el.value.length;
-		const end = el.selectionEnd ?? start;
-		el.value = el.value.slice(0, start) + snippet + el.value.slice(end);
-		const caret = start + snippet.length;
-		el.setSelectionRange(caret, caret);
-		el.focus();
+	function insert(snippet: string) {
+		if (!textarea) return;
+		insertAtCursor(textarea, snippet);
+		textarea.focus();
 	}
 
 	function confirmLink() {
 		if (!pendingUrl) return;
 		const label = linkLabel.trim();
-		insertAtCursor(label ? formatLabeledLink(label, pendingUrl) : pendingUrl);
+		insert(label ? formatLabeledLink(label, pendingUrl) : pendingUrl);
 		pendingUrl = null;
 		linkLabel = '';
 	}
 
 	function skipLink() {
 		if (!pendingUrl) return;
-		insertAtCursor(pendingUrl);
+		insert(pendingUrl);
 		pendingUrl = null;
 		linkLabel = '';
 	}
@@ -167,7 +167,20 @@
 				</div>
 			</div>
 		{/if}
+			{#if emojiOpen}
+				<EmojiPanel id={emojiId} inputEl={textarea} onclose={() => (emojiOpen = false)} />
+			{/if}
 			<div class="composer__actions">
+				<button
+					type="button"
+					class="composer__emoji-toggle"
+					aria-label={$t('Emojis')}
+					aria-expanded={emojiOpen}
+					aria-controls={emojiId}
+					onclick={() => (emojiOpen = !emojiOpen)}
+				>
+					<Icon name="smile" size={22} />
+				</button>
 				{#if !signedIn}
 					<span class="muted composer__hint">{$t("You'll be asked to sign in to post.")}</span>
 				{/if}
@@ -287,9 +300,25 @@
 			justify-content: flex-end;
 			gap: var(--space-md);
 		}
+		&__emoji-toggle {
+			display: grid;
+			place-items: center;
+			width: 40px;
+			height: 40px;
+			margin-inline-end: auto;
+			padding: 0;
+			border: none;
+			border-radius: 50%;
+			background: none;
+			color: var(--text-muted);
+			cursor: pointer;
+
+			&[aria-expanded='true'] {
+				color: var(--accent);
+			}
+		}
 		&__hint {
 			font-size: 0.8rem;
-			margin-inline-end: auto;
 		}
 		&__submit {
 			@include pill-button;

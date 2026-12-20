@@ -17,7 +17,7 @@
 </svelte:head>
 
 <main class="page new">
-	<nav class="breadcrumb"><a href="/">← {$t('All questions')}</a></nav>
+	<nav class="breadcrumb"><a href="/questions">← {$t('All questions')}</a></nav>
 	<h1>{$t('Start a question')}</h1>
 	<p class="muted">{$t('Ask something people can answer with options, then debate with evidence.')}</p>
 

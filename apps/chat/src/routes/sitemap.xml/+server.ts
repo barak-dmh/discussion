@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 import { loadDiscovery } from '$lib/server/conversation';
 
 export const GET: RequestHandler = async ({ url }) => {
-	let urls: string[] = ['/'];
+	let urls: string[] = ['/questions'];
 	try {
 		const roots = await loadDiscovery(500);
 		urls = urls.concat(roots.map((r) => `/q/${r.statementId}`));

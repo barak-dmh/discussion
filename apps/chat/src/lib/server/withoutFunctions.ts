@@ -1,7 +1,8 @@
 /**
  * Stand-in for Freedi-app's Cloud Functions, for a developer's own Firebase
  * project (Cloud Functions need a paid plan). Keeps the chat list's preview,
- * order and unread badges right, and the number of options on a question.
+ * order and unread badges right, the number of options on a question, and the
+ * push for a new group message.
  *
  * Only `npm start` turns it on. With real functions it must stay off, or
  * every message would count twice.
@@ -12,6 +13,7 @@ import type { Statement } from '@freedi/shared-types';
 import { env } from '$env/dynamic/private';
 import { subscriptionIdOf } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
+import { pushGroupMessage } from './groupPush';
 
 const isOn = (): boolean => env.CHAT_WITHOUT_FUNCTIONS === 'true';
 
@@ -33,6 +35,11 @@ export async function afterGroupMessage(message: Statement): Promise<void> {
 		batch.update(ownSubscription, { seenMessageCount: FieldValue.increment(1) });
 	}
 	await batch.commit();
+	// After the counts, so a phone that asks for its unread total gets the new one.
+	// Not awaited: the sender should not wait for other people's phones.
+	void pushGroupMessage(message).catch((e) =>
+		console.error('[chat] push failed:', e instanceof Error ? e.message : e),
+	);
 }
 
 export async function afterReply(reply: Statement): Promise<void> {

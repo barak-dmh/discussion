@@ -1,0 +1,71 @@
+import { get } from 'svelte/store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearBadge, refreshBadge, unreadTotal } from '../badge';
+
+const setAppBadge = vi.fn(async () => {});
+const clearAppBadge = vi.fn(async () => {});
+const answer = (unread: number, ok = true) => ({ ok, json: async () => ({ unread, groupIds: ['g1'] }) });
+
+describe('app icon badge', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.stubGlobal('navigator', { setAppBadge, clearAppBadge });
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('shows the unread total', async () => {
+		vi.stubGlobal('fetch', async () => answer(5));
+		await refreshBadge();
+		expect(setAppBadge).toHaveBeenCalledWith(5);
+	});
+
+	it('removes the badge at zero', async () => {
+		vi.stubGlobal('fetch', async () => answer(0));
+		await refreshBadge();
+		expect(clearAppBadge).toHaveBeenCalledOnce();
+		expect(setAppBadge).not.toHaveBeenCalled();
+	});
+
+	it('keeps the number when the server cannot answer', async () => {
+		vi.stubGlobal('fetch', async () => answer(0, false));
+		await refreshBadge();
+		vi.stubGlobal('fetch', async () => {
+			throw new Error('offline');
+		});
+		await refreshBadge();
+		expect(setAppBadge).not.toHaveBeenCalled();
+		expect(clearAppBadge).not.toHaveBeenCalled();
+	});
+
+	it('ignores an older answer that arrives late, also after signing out', async () => {
+		const waiting: ((value: unknown) => void)[] = [];
+		vi.stubGlobal('fetch', () => new Promise((resolve) => waiting.push(resolve)));
+		const old = refreshBadge();
+		const fresh = refreshBadge();
+		waiting[1](answer(2));
+		await fresh;
+		waiting[0](answer(9));
+		await old;
+		expect(setAppBadge.mock.calls).toEqual([[2]]);
+
+		const beforeSignOut = refreshBadge();
+		await clearBadge();
+		waiting[2](answer(2));
+		await beforeSignOut;
+		expect(setAppBadge).toHaveBeenCalledOnce();
+	});
+
+	it('still counts inside the app without the Badging API', async () => {
+		vi.stubGlobal('navigator', {});
+		vi.stubGlobal('fetch', async () => answer(4));
+		expect(await refreshBadge()).toEqual(['g1']);
+		expect(get(unreadTotal)).toBe(4);
+	});
+
+	it('still counts inside the app when the system refuses the icon badge', async () => {
+		setAppBadge.mockRejectedValueOnce(new Error('denied'));
+		vi.stubGlobal('fetch', async () => answer(6));
+		expect(await refreshBadge()).toEqual(['g1']);
+		expect(get(unreadTotal)).toBe(6);
+	});
+});

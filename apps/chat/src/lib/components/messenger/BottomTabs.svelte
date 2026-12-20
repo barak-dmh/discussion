@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { unreadTotal } from '$lib/badge';
 	import { t } from '$lib/i18n';
+	import UnreadBadge from '$lib/components/groups/UnreadBadge.svelte';
 	import Icon from './Icon.svelte';
 
 	let { active }: { active: 'chats' | 'communities' } = $props();
@@ -7,7 +9,10 @@
 
 <nav class="bottom-tabs" aria-label={$t('Chats and communities')}>
 	<a class="bottom-tabs__tab" href="/chats" aria-current={active === 'chats' ? 'page' : undefined}>
-		<span class="bottom-tabs__pill"><Icon name="chats" /></span>
+		<span class="bottom-tabs__pill">
+			<Icon name="chats" />
+			<span class="bottom-tabs__count"><UnreadBadge count={$unreadTotal} /></span>
+		</span>
 		<span>{$t('Chats')}</span>
 	</a>
 	<a class="bottom-tabs__tab" href="/communities" aria-current={active === 'communities' ? 'page' : undefined}>
@@ -48,7 +53,13 @@
 			}
 		}
 	}
+	.bottom-tabs__count {
+		position: absolute;
+		top: -4px;
+		inset-inline-start: 55%;
+	}
 	.bottom-tabs__pill {
+		position: relative;
 		display: grid;
 		place-items: center;
 		width: 56px;

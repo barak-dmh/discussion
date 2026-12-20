@@ -4,6 +4,7 @@
 	import type { Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
 	import { lang, t, tp } from '$lib/i18n';
+	import { refreshBadge } from '$lib/badge';
 	import { dayChip } from '$lib/groups/dates';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
@@ -110,15 +111,28 @@
 		atBottom = isNearBottom();
 	}
 
-	/** Tell the server I have seen the group up to now (clears the badge, moves my read time). */
+	let seenWaiting = false;
+
+	/**
+	 * Tell the server I have seen the group up to now (clears the badge, moves my
+	 * read time). Behind another window nothing is read yet: wait for the focus.
+	 */
 	function postSeen() {
+		seenWaiting = !document.hasFocus();
+		if (seenWaiting) return;
 		fetch('?/seen', {
 			method: 'POST',
 			body: new FormData(),
 			headers: { 'x-sveltekit-action': 'true' },
-		}).catch(() => {
-			/* best effort: the next visit marks it seen anyway */
-		});
+		})
+			.then(refreshBadge)
+			.catch(() => {
+				/* best effort: the next visit marks it seen anyway */
+			});
+	}
+
+	function onFocus() {
+		if (seenWaiting) postSeen();
 	}
 
 	let seenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -157,6 +171,7 @@
 
 		return () => {
 			stop();
+			seenWaiting = false;
 			clearTimeout(seenTimer);
 		};
 	});
@@ -260,6 +275,8 @@
 		return id;
 	}
 </script>
+
+<svelte:window onfocus={onFocus} />
 
 <svelte:head>
 	<title>{groupName}</title>

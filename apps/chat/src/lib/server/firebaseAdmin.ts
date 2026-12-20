@@ -4,7 +4,7 @@
  * verifying session cookies. Never imported by client code.
  *
  * In production on Cloud Functions, credentials are auto-detected. `npm start` uses
- * the shared `freedi-test` project (VITE_USE_EMULATORS=false). Any other dev run
+ * a real Firebase project (VITE_USE_EMULATORS=false). Any other dev run
  * targets the local emulators: the standard `FIRESTORE_EMULATOR_HOST` /
  * `FIREBASE_AUTH_EMULATOR_HOST` env vars are defaulted below, so `vite dev`
  * works no matter how it was launched. The client (firebaseClient.ts) connects

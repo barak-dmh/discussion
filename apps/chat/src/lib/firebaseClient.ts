@@ -35,7 +35,7 @@ let authPromise: Promise<Auth> | null = null;
 let functionsPromise: Promise<Functions> | null = null;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-/** `npm start` sets this to 'false', so localhost uses the shared test project. */
+/** `npm start` sets this to 'false', so localhost uses a real Firebase project. */
 const useEmulators = (): boolean =>
 	import.meta.env.VITE_USE_EMULATORS !== 'false' &&
 	typeof window !== 'undefined' &&

@@ -19,6 +19,7 @@ import type { Statement, StatementSubscription, User } from '@freedi/shared-type
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { rolesOf } from './groups';
+import { afterGroupMessage } from './withoutFunctions';
 import {
 	JoinPolicy,
 	TOP_PARENT,
@@ -355,6 +356,7 @@ export async function sendGroupMessage(
 	};
 
 	await adminDb.collection(STATEMENTS).doc(message.statementId).set(message);
+	await afterGroupMessage(message);
 
 	return message;
 }

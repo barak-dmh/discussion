@@ -80,6 +80,20 @@ describe('screens in memory', () => {
 		expect((await open('g/a')).fromMemory).toBe(false);
 	});
 
+	it('a late answer for the last person does not replace the new one', async () => {
+		await open('g/a');
+		let answer: (response: unknown) => void = () => {};
+		fetcher.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		const late = open('g/b');
+		answers.chats = { uid: 'other', chats: [] };
+		await open('chats');
+		answer({ ok: true, status: 200, json: async () => ({ uid: 'me', messages: ['secret'] }) });
+		await late;
+		expect((await open('chats')).fromMemory).toBe(true);
+		answers['g/b'] = { uid: 'other', messages: [] };
+		expect(await open('g/b')).toMatchObject({ uid: 'other', fromMemory: false });
+	});
+
 	it('loads both lists ahead, then five groups, those with news first', async () => {
 		answers.chats = { uid: 'me', chats: ['1', '2', '3', '4', '5', '6'].map((id) => chat(id, id === '6' ? 2 : 0)) };
 		for (const id of ['1', '2', '3', '4', '5', '6']) answers[`g/${id}`] = { uid: 'me' };

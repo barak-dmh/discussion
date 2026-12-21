@@ -35,8 +35,9 @@ export function forgetScreens(): void {
 
 function remember(key: string, screen: Screen): void {
 	const [first] = memory.values();
-	// Somebody else signed in, in another tab.
-	if (first && first.uid !== screen.uid) memory.clear();
+	// Somebody else signed in, in another tab. Answers still on their way are for
+	// the last person: this drops them too.
+	if (first && first.uid !== screen.uid) forgetScreens();
 	memory.delete(key);
 	memory.set(key, screen);
 	if (memory.size > MAX_SCREENS) memory.delete(memory.keys().next().value as string);

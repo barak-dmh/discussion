@@ -24,6 +24,7 @@
 	let stopWatching: (() => void) | undefined;
 	let changeTimer: ReturnType<typeof setTimeout> | undefined;
 	let gone = false;
+	let listIsOld = false;
 
 	/** Refresh the total, and follow any group I joined or left since last time. */
 	async function refresh() {
@@ -35,7 +36,7 @@
 	}
 
 	function onGroupChange(groupId: string) {
-		// I am reading it right now: the page marks it seen and refreshes by itself.
+		// I am reading it right now: the page watches this group too, marks it seen and refreshes.
 		if (readingGroup() === groupId) return;
 		clearTimeout(changeTimer);
 		changeTimer = setTimeout(() => {
@@ -46,15 +47,20 @@
 
 	/**
 	 * New counters for the chat list, only while it is on screen. Reloading
-	 * during a navigation would cancel it, and the tap that started it is lost.
-	 * A page that is still loading gets fresh numbers from its own load.
+	 * during a navigation would cancel it, and the tap that started it is lost,
+	 * so then it waits: the list being loaded may already miss this message.
 	 */
 	function reloadChatList() {
-		if (navigating.to || page.url.pathname !== '/chats') return;
+		listIsOld = Boolean(navigating.to);
+		if (listIsOld || page.url.pathname !== '/chats') return;
 		void invalidate('chat:unread');
 	}
 
-	afterNavigate(() => void refresh());
+	afterNavigate(({ to }) => {
+		void refresh();
+		if (listIsOld && to?.url.pathname === '/chats') void invalidate('chat:unread');
+		listIsOld = false;
+	});
 
 	function onVisible() {
 		if (document.visibilityState === 'visible') void refresh();

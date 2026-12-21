@@ -181,14 +181,14 @@ export async function currentUser(): Promise<{ uid: string } | null> {
 
 /** Sign out of both the client Auth SDK and the server session cookie. */
 export async function signOutEverywhere(): Promise<void> {
-	// First, while the session still lets the server know who is asking.
-	await forgetDevice();
-	const a = await auth();
-	await a.signOut().catch(() => {
-		/* ignore */
-	});
-	await fetch('/api/session', { method: 'DELETE' }).catch(() => {
-		/* ignore */
+	await forgetDevice(async () => {
+		const a = await auth();
+		await a.signOut().catch(() => {
+			/* ignore */
+		});
+		await fetch('/api/session', { method: 'DELETE' }).catch(() => {
+			/* ignore */
+		});
 	});
 	await clearBadge();
 }

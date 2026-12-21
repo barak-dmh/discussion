@@ -119,9 +119,9 @@ export async function loadMyChats(uid: string): Promise<ChatRow[]> {
 	return rows.sort((a, b) => b.lastActivity - a.lastActivity);
 }
 
-/** My groups and the unread messages in all of them: the sum of the badges on screen 1. */
 /**
- * My unread messages in all my groups. `reading` is a group open on my screen
+ * My groups and the unread messages in all of them: the sum of the badges on
+ * screen 1. `reading` is a group open on my screen
  * right now: its messages are being read, so they don't count.
  */
 export async function loadUnread(

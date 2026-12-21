@@ -23,7 +23,7 @@ export function readingGroup(): string | undefined {
 	return /^\/g\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
 }
 
-/** `/api/unread`, without the group I am reading. Same rule as the service worker. */
+/** `/api/unread`, without the group I am reading. */
 function unreadUrl(): string {
 	const reading = readingGroup();
 
@@ -38,7 +38,8 @@ async function show(unread: number): Promise<void> {
 
 /**
  * Ask the server for my unread total and show it. Keeps the old number when
- * offline or on a server error; clears it when I am signed out. Returns the groups that were counted, or null without an answer.
+ * offline or on a server error; clears it when I am signed out. Returns the
+ * groups that were counted, or null without an answer.
  */
 export async function refreshBadge(): Promise<string[] | null> {
 	const request = ++latest;

@@ -53,8 +53,15 @@ const MESSAGE = {
 	statement: 'Hello',
 } as never;
 
+const NOON_UTC = Date.UTC(2026, 11, 21, 12, 0);
+
 describe('pushGroupMessage', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 	beforeEach(() => {
+		// Daytime in Jerusalem: people who never saved settings have quiet hours at night.
+		vi.useFakeTimers({ now: NOON_UTC, toFake: ['Date'] });
 		deleted.length = 0;
 		send.mockReset();
 		send.mockImplementation(async ({ tokens }: { tokens: string[] }) => ({ responses: tokens.map(() => ({})) }));
@@ -98,7 +105,6 @@ describe('pushGroupMessage', () => {
 	});
 
 	describe('respects the settings page', () => {
-		const NOON_UTC = Date.UTC(2026, 11, 21, 12, 0);
 		const saved = (more = {}) => ({
 			userId: 'friend',
 			muted: false,
@@ -113,13 +119,6 @@ describe('pushGroupMessage', () => {
 			return send.mock.calls.flatMap(([call]) => call.tokens);
 		};
 
-		beforeEach(() => {
-			vi.useFakeTimers({ now: NOON_UTC, toFake: ['Date'] });
-		});
-		afterEach(() => {
-			vi.useRealTimers();
-		});
-
 		it('pushes when the settings allow it', async () => {
 			rows.notificationSettings.friend = saved();
 			expect(await reached()).toEqual(['friend-phone']);
@@ -128,8 +127,6 @@ describe('pushGroupMessage', () => {
 		it.each([
 			['pause all notifications', { muted: true }],
 			['push switched off', { defaultChannels: { push: false, inApp: true, email: false } }],
-			['a daily digest instead', { defaultFrequency: 'daily' }],
-			['a weekly digest instead', { defaultFrequency: 'weekly' }],
 			['nothing at all', { defaultFrequency: 'none' }],
 			[
 				'quiet hours now (14:00 in Jerusalem)',
@@ -137,12 +134,38 @@ describe('pushGroupMessage', () => {
 			],
 			[
 				'quiet hours over midnight',
-				{ quietHours: { enabled: true, startTime: '11:00', endTime: '08:00', timezone: 'UTC' } },
+				{ quietHours: { enabled: true, startTime: '11:00', endTime: '08:00', timezone: 'Europe/London' } },
 			],
 		])('skips %s', async (_, more) => {
 			rows.notificationSettings.friend = saved(more);
 			expect(await reached()).toEqual([]);
 			expect(send).not.toHaveBeenCalled();
+		});
+
+		it.each(['daily', 'weekly'])('still pushes when the general frequency is %s', async (defaultFrequency) => {
+			rows.notificationSettings.friend = saved({ defaultFrequency });
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
+		it("reads the old 'UTC' as Israel time", async () => {
+			rows.notificationSettings.friend = saved({
+				quietHours: { enabled: true, startTime: '13:00', endTime: '15:00', timezone: 'UTC' },
+			});
+			expect(await reached()).toEqual([]);
+		});
+
+		it('still reaches everyone when one person has unreadable settings', async () => {
+			rows.notificationSettings.friend = saved({
+				quietHours: { enabled: true, startTime: 5, endTime: null, timezone: 7 },
+			});
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
+		it('keeps the default quiet hours, in Israel time, for someone who never saved', async () => {
+			expect(await reached()).toEqual(['friend-phone']);
+			// 21:30 in Jerusalem, 19:30 UTC.
+			vi.setSystemTime(Date.UTC(2026, 11, 21, 19, 30));
+			expect(await reached()).toEqual([]);
 		});
 
 		it('pushes outside quiet hours', async () => {
@@ -154,7 +177,7 @@ describe('pushGroupMessage', () => {
 
 		it('ignores quiet hours that are switched off', async () => {
 			rows.notificationSettings.friend = saved({
-				quietHours: { enabled: false, startTime: '11:00', endTime: '13:00', timezone: 'UTC' },
+				quietHours: { enabled: false, startTime: '11:00', endTime: '13:00', timezone: 'Europe/London' },
 			});
 			expect(await reached()).toEqual(['friend-phone']);
 		});

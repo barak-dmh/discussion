@@ -8,6 +8,7 @@
 	import { dayChip } from '$lib/groups/dates';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
+	import { watchGroups } from '$lib/groups/watchGroups';
 	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
 	import JoinGroup from '$lib/components/groups/JoinGroup.svelte';
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
@@ -169,8 +170,13 @@
 			first = false;
 		});
 
+		// The server may count a message some time after it arrived. What was marked
+		// seen before that is one short, so mark it again when the count changes.
+		const stopCount = member ? watchGroups([groupId], reportSeen) : undefined;
+
 		return () => {
 			stop();
+			stopCount?.();
 			seenWaiting = false;
 			clearTimeout(seenTimer);
 		};

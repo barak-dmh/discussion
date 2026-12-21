@@ -6,12 +6,14 @@
 	import NotificationListener from '$lib/components/notifications/NotificationListener.svelte';
 	import ToastOverlay from '$lib/components/notifications/ToastOverlay.svelte';
 	import { initInstallCapture } from '$lib/installPrompt';
+	import { finishForgetting } from '$lib/push';
 
 	let { children, data } = $props();
 
 	onMount(() => {
 		initLang(data.lang);
 		initTheme();
+		if (!data.user) void finishForgetting();
 
 		// Capture the Android/desktop install prompt so we can offer it at an
 		// intent moment (iOS has no programmatic prompt — handled separately).

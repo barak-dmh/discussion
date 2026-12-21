@@ -2,17 +2,23 @@
  * Whether a person should get a push for a group message right now, by the
  * choices they made on the notification settings page and on the group.
  */
-import { NotificationFrequency } from '@freedi/shared-types';
+import { NotificationFrequency, createDefaultNotificationSettings } from '@freedi/shared-types';
 import type { NotificationSettings, QuietHours, StatementSubscription } from '@freedi/shared-types';
 
-/** Minutes since midnight, 'HH:mm' → number; NaN when the text is not a time. */
-function minutesOf(time: string): number {
-	const [h, m] = time.split(':').map(Number);
+/**
+ * For quiet hours when we don't know the person's zone: they never saved the
+ * settings page, or saved it when it still stored 'UTC' for everybody.
+ */
+const DEFAULT_TIMEZONE = 'Asia/Jerusalem';
 
-	return h * 60 + m;
+/** Minutes since midnight, 'HH:mm' → number; NaN when it is not a time. */
+function minutesOf(time: unknown): number {
+	const [, h, m] = /^(\d\d):(\d\d)$/.exec(String(time)) ?? [];
+
+	return Number(h) * 60 + Number(m);
 }
 
-/** The wall-clock minute of `now` in `timezone` (UTC when the zone is unknown). */
+/** The wall-clock minute of `now` in `timezone` (our default zone when theirs is unknown). */
 function localMinute(now: number, timezone: string): number {
 	const format = (timeZone: string) =>
 		new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
@@ -20,9 +26,9 @@ function localMinute(now: number, timezone: string): number {
 		);
 	let text: string;
 	try {
-		text = format(timezone);
+		text = format(timezone === 'UTC' ? DEFAULT_TIMEZONE : timezone);
 	} catch {
-		text = format('UTC');
+		text = format(DEFAULT_TIMEZONE);
 	}
 
 	return minutesOf(text);
@@ -40,19 +46,22 @@ export function inQuietHours(quiet: QuietHours | undefined, now: number): boolea
 }
 
 /**
- * `settings` is undefined when the person never saved the settings page: then
- * nothing was switched off, and they get the push.
+ * `saved` is undefined when the person never saved the settings page: then the
+ * defaults that the page shows them apply, quiet hours included.
  */
 export function pushAllowed(
-	settings: NotificationSettings | undefined,
-	subscription: Pick<StatementSubscription, 'notificationFrequency' | 'mutedUntil'>,
+	saved: NotificationSettings | undefined,
+	subscription: Pick<StatementSubscription, 'userId' | 'notificationFrequency' | 'mutedUntil'>,
 	now: number,
 ): boolean {
 	if ((subscription.mutedUntil ?? 0) > now) return false;
-	const frequency = subscription.notificationFrequency ?? settings?.defaultFrequency;
-	// Daily and weekly mean a digest instead of a push; none means nothing.
-	if (frequency && frequency !== NotificationFrequency.INSTANT) return false;
-	if (!settings) return true;
+	const settings = saved ?? createDefaultNotificationSettings(subscription.userId, now, DEFAULT_TIMEZONE);
+	const own = subscription.notificationFrequency;
+	// A choice made for this group counts as it is. The general daily and weekly
+	// do not stop the push: no digest has group messages, so they would get nothing.
+	if (own ? own !== NotificationFrequency.INSTANT : settings.defaultFrequency === NotificationFrequency.NONE) {
+		return false;
+	}
 	if (settings.muted || settings.defaultChannels?.push === false) return false;
 
 	return !inQuietHours(settings.quietHours, now);

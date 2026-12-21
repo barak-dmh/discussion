@@ -4,7 +4,7 @@
   live on each question, not here.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/i18n';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import { NotificationFrequency, type NotificationSettings } from '@freedi/shared-types';
@@ -23,6 +23,18 @@
 	let quietEnabled = $state(initial.quietHours?.enabled ?? false);
 	let quietStart = $state(initial.quietHours?.startTime ?? '21:00');
 	let quietEnd = $state(initial.quietHours?.endTime ?? '08:00');
+
+	// The hours as stored, and the zone they are in. 'UTC' is what this page used
+	// to store for everybody, so it says nothing.
+	let stored = $state(initial.quietHours);
+	let deviceZone = $state('');
+	onMount(() => (deviceZone = browserTimezone()));
+	// Hours I did not touch stay in their own zone, also when I am travelling.
+	const quietZone = $derived(
+		stored && stored.timezone !== 'UTC' && stored.startTime === quietStart && stored.endTime === quietEnd
+			? stored.timezone
+			: deviceZone,
+	);
 
 	let saving = $state(false);
 	let savedAt = $state(0);
@@ -46,17 +58,17 @@
 	async function save() {
 		saving = true;
 		error = '';
+		const quietHours = {
+			enabled: quietEnabled,
+			startTime: quietStart,
+			endTime: quietEnd,
+			timezone: quietZone || browserTimezone(),
+		};
 		const patch: Partial<NotificationSettings> = {
 			muted,
 			defaultChannels: { inApp: channelInApp, push: channelPush, email: channelEmail },
 			defaultFrequency: frequency,
-			quietHours: {
-				enabled: quietEnabled,
-				startTime: quietStart,
-				endTime: quietEnd,
-				// The hours on screen are this device's local time. The default doc says UTC.
-				timezone: browserTimezone(),
-			},
+			quietHours,
 		};
 		try {
 			const res = await fetch('/api/notifications/settings', {
@@ -65,6 +77,7 @@
 				body: JSON.stringify({ patch }),
 			});
 			if (!res.ok) throw new Error('save-failed');
+			stored = quietHours;
 			savedAt = Date.now();
 		} catch {
 			error = $t('Could not save. Please try again.');
@@ -149,6 +162,7 @@
 					<input type="time" bind:value={quietEnd} />
 				</label>
 			</div>
+			<span class="settings__row-sub" dir="ltr">{quietZone}</span>
 		{/if}
 	</fieldset>
 

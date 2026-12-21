@@ -192,21 +192,30 @@ export async function enablePush(): Promise<EnablePushResult> {
 }
 
 /**
- * Push was allowed earlier: register this device again at startup, without a
- * prompt. People whose first try hung on "Enabling…" got the permission but no
- * saved device, and the app hides the button for them, so this is their only
- * way back. It also renews a token that the browser changed.
+ * Registering and forgetting this device must not overlap, or a sign-out could
+ * leave a device that a second tab registered in the meantime. One job at a
+ * time, over all tabs where the browser has Web Locks.
  */
-export async function registerQuietly(): Promise<void> {
-	if (!getPushSupport().supported || getPermission() !== 'granted') return;
-	// A sign-out that is still forgetting this device would delete the token
-	// right after we register it: let it finish first.
-	await forgetting;
+let lastJob: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+	if (navigator.locks) return navigator.locks.request('chat-push-device', job) as Promise<T>;
+	const next = lastJob.then(job);
+	lastJob = next.catch(() => {});
+
+	return next;
+}
+
+/** Set while a sign-out still has to forget this device, also after a restart. */
+const FORGET_KEY = 'chat-forget-push-device';
+
+function mustForget(value?: boolean): boolean {
 	try {
-		const token = await currentToken();
-		if (token) await postPush({ action: 'register', token });
+		if (value === true) localStorage.setItem(FORGET_KEY, '1');
+		if (value === false) localStorage.removeItem(FORGET_KEY);
+
+		return localStorage.getItem(FORGET_KEY) !== null;
 	} catch {
-		// Best effort: the next start tries again.
+		return false; // No storage: no second try.
 	}
 }
 
@@ -219,29 +228,75 @@ async function currentToken(): Promise<string | null> {
 	return (await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration })) || null;
 }
 
-const FORGET_TIMEOUT_MS = 5_000;
-
-/** The last sign-out's work on this device, which may outlive its timeout. */
-let forgetting: Promise<void> = Promise.resolve();
-
-/**
- * Signing out: stop pushes to this device. Call it while still signed in, so
- * the server accepts the request. The server forgets the token, then the
- * browser drops it, so a push already on its way finds no device. Never blocks
- * signing out for more than a few seconds.
- */
-export async function forgetDevice(): Promise<void> {
-	if (typeof window === 'undefined' || !getPushSupport().supported) return;
-	if (getPermission() !== 'granted') return;
-	const forget = (async () => {
+/** Drops the token in the browser, which needs no session. Clears the mark only when it worked. */
+async function forgetToken(): Promise<void> {
+	try {
 		const token = await currentToken();
-		if (!token) return;
-		await postPush({ action: 'unregister', token });
+		// Without a session (a later try) this is refused; deleting the token is enough then.
+		if (token) await postPush({ action: 'unregister', token });
 		const { deleteToken } = await import('firebase/messaging');
 		await deleteToken(await getMessagingClient());
-	})().catch(() => {});
-	forgetting = forget;
-	await Promise.race([forget, new Promise((resolve) => setTimeout(resolve, FORGET_TIMEOUT_MS))]);
+		mustForget(false);
+	} catch {
+		// Offline or Firebase is down: at least close the browser's own push channel.
+		const registration = await navigator.serviceWorker.getRegistration(FCM_SW_SCOPE);
+		const subscription = await registration?.pushManager.getSubscription();
+		await subscription?.unsubscribe();
+	}
+}
+
+const hasPush = (): boolean => getPushSupport().supported && getPermission() === 'granted';
+
+/**
+ * Push was allowed earlier: register this device again at startup, without a
+ * prompt. People whose first try hung on "Enabling…" got the permission but no
+ * saved device, and the app hides the button for them, so this is their only
+ * way back. It also renews a token that the browser changed.
+ */
+export async function registerQuietly(): Promise<void> {
+	if (!hasPush()) return;
+	await oneAtATime(async () => {
+		// The person before me signed out, but this device was not forgotten yet.
+		if (mustForget()) await forgetToken();
+		const token = await currentToken();
+		if (token) await postPush({ action: 'register', token });
+	}).catch(() => {
+		// Best effort: the next start tries again.
+	});
+}
+
+/** Starting signed out: finish a sign-out that could not forget this device. */
+export async function finishForgetting(): Promise<void> {
+	if (!mustForget() || !hasPush()) return;
+	await oneAtATime(forgetToken).catch(() => {});
+}
+
+const FORGET_TIMEOUT_MS = 5_000;
+
+/**
+ * Signing out: first stop pushes to this device, while the server still knows
+ * who is asking, then run `endSession`. Never waits more than a few seconds; an
+ * unfinished job goes on in the background, or at the next start.
+ */
+export async function forgetDevice(endSession: () => Promise<void>): Promise<void> {
+	if (!hasPush()) return endSession();
+	mustForget(true);
+	let sessionEnded = () => {};
+	const ended = new Promise<void>((resolve) => (sessionEnded = resolve));
+	const forgotten = new Promise<void>((resolve) => {
+		void oneAtATime(async () => {
+			await forgetToken().catch(() => {});
+			resolve();
+			// Until then another tab could still register this device for me.
+			await ended;
+		});
+	});
+	await Promise.race([forgotten, new Promise((resolve) => setTimeout(resolve, FORGET_TIMEOUT_MS))]);
+	try {
+		await endSession();
+	} finally {
+		sessionEnded();
+	}
 }
 
 export type FollowResult = { ok: true; following: boolean } | { ok: false; reason: string };

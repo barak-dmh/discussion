@@ -154,6 +154,13 @@ describe('pushGroupMessage', () => {
 			expect(await reached()).toEqual([]);
 		});
 
+		it('knows a device that really is on UTC', async () => {
+			rows.notificationSettings.friend = saved({
+				quietHours: { enabled: true, startTime: '13:00', endTime: '15:00', timezone: 'Etc/UTC' },
+			});
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
 		it('still reaches everyone when one person has unreadable settings', async () => {
 			rows.notificationSettings.friend = saved({
 				quietHours: { enabled: true, startTime: 5, endTime: null, timezone: 7 },

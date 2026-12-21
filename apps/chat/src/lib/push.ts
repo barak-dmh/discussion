@@ -123,38 +123,6 @@ async function getMessagingClient(): Promise<Messaging> {
 	return messagingPromise;
 }
 
-export type TokenResult = { ok: true; token: string } | { ok: false; reason: string };
-
-/**
- * Acquire an FCM token for this device: support check, permission
- * prompt, SW registration, token mint. MUST be called from a user gesture so
- * the permission prompt isn't blocked. Does NOT persist anything — pass the
- * token to the server (`/api/push`).
- */
-export async function ensurePushToken(): Promise<TokenResult> {
-	const support = getPushSupport();
-	if (!support.supported) return { ok: false, reason: support.reason };
-
-	const permission = await Notification.requestPermission();
-	if (permission !== 'granted') return { ok: false, reason: 'permission-denied' };
-
-	try {
-		const registration = await registerServiceWorker();
-		const messaging = await getMessagingClient();
-		const { getToken } = await import('firebase/messaging');
-		const token = await getToken(messaging, {
-			vapidKey,
-			serviceWorkerRegistration: registration,
-		});
-
-		if (!token) return { ok: false, reason: 'no-token' };
-
-		return { ok: true, token };
-	} catch (error) {
-		return { ok: false, reason: error instanceof Error ? error.message : 'unknown-error' };
-	}
-}
-
 type ApiResult = { ok: true; data: Record<string, unknown> } | { ok: false; reason: string };
 
 async function postPush(body: Record<string, unknown>): Promise<ApiResult> {
@@ -175,25 +143,9 @@ async function postPush(body: Record<string, unknown>): Promise<ApiResult> {
 	}
 }
 
-export type EnablePushResult = { ok: true } | { ok: false; reason: string };
-
-/**
- * Global opt-in (the header bell): mint a token and register it server-side,
- * which reaches all of the user's push-enabled subscriptions.
- */
-export async function enablePush(): Promise<EnablePushResult> {
-	const tokenResult = await ensurePushToken();
-	if (!tokenResult.ok) return { ok: false, reason: tokenResult.reason };
-
-	const result = await postPush({ action: 'register', token: tokenResult.token });
-	if (!result.ok) return { ok: false, reason: result.reason };
-
-	return { ok: true };
-}
-
 /**
  * Registering and forgetting this device must not overlap, or a sign-out could
- * leave a device that a second tab registered in the meantime. One job at a
+ * leave a device that another tab registered in the meantime. One job at a
  * time, over all tabs where the browser has Web Locks.
  */
 let lastJob: Promise<unknown> = Promise.resolve();
@@ -203,6 +155,29 @@ function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
 	lastJob = next.catch(() => {});
 
 	return next;
+}
+
+const REGISTER_TIMEOUT_MS = 10_000;
+const FORGET_TIMEOUT_MS = 4_000;
+const SIGN_OUT_TIMEOUT_MS = 5_000;
+
+const after = (ms: number): Promise<'timeout'> =>
+	new Promise((resolve) => setTimeout(() => resolve('timeout'), ms));
+
+/**
+ * Firebase can hang instead of failing, and must not block the next job. The
+ * job asks `late()` after each wait, and then stops instead of changing
+ * something behind the back of the job that follows.
+ */
+async function within<T>(ms: number, job: (late: () => boolean) => Promise<T>): Promise<T> {
+	let isLate = false;
+	const result = await Promise.race([job(() => isLate), after(ms)]);
+	if (result === 'timeout') {
+		isLate = true;
+		throw new Error('timeout');
+	}
+
+	return result as T;
 }
 
 /** Set while a sign-out still has to forget this device, also after a restart. */
@@ -219,6 +194,8 @@ function mustForget(value?: boolean): boolean {
 	}
 }
 
+const hasPush = (): boolean => getPushSupport().supported && getPermission() === 'granted';
+
 /** This device's token, without asking for permission. */
 async function currentToken(): Promise<string | null> {
 	const registration = await registerServiceWorker();
@@ -228,24 +205,73 @@ async function currentToken(): Promise<string | null> {
 	return (await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration })) || null;
 }
 
-/** Drops the token in the browser, which needs no session. Clears the mark only when it worked. */
+/** Without this channel no push reaches the device, whatever the servers still think. */
+async function closeChannel(): Promise<void> {
+	const registration = await navigator.serviceWorker.getRegistration(FCM_SW_SCOPE);
+	const subscription = await registration?.pushManager.getSubscription();
+	await subscription?.unsubscribe();
+}
+
+/** Only inside `oneAtATime`. Clears the mark only when everything worked. */
 async function forgetToken(): Promise<void> {
 	try {
-		const token = await currentToken();
-		// Without a session (a later try) this is refused; deleting the token is enough then.
-		if (token) await postPush({ action: 'unregister', token });
-		const { deleteToken } = await import('firebase/messaging');
-		await deleteToken(await getMessagingClient());
-		mustForget(false);
+		await within(FORGET_TIMEOUT_MS, async (late) => {
+			const token = await currentToken();
+			if (late()) return;
+			// Without a session (a later try) this is refused; deleting the token is enough then.
+			if (token) await postPush({ action: 'unregister', token });
+			const { deleteToken } = await import('firebase/messaging');
+			const messaging = await getMessagingClient();
+			if (late()) return;
+			await deleteToken(messaging);
+			if (!late()) mustForget(false);
+		});
 	} catch {
-		// Offline or Firebase is down: at least close the browser's own push channel.
-		const registration = await navigator.serviceWorker.getRegistration(FCM_SW_SCOPE);
-		const subscription = await registration?.pushManager.getSubscription();
-		await subscription?.unsubscribe();
+		// Offline, or Firebase is down or hangs.
+		await closeChannel();
 	}
 }
 
-const hasPush = (): boolean => getPushSupport().supported && getPermission() === 'granted';
+/** Gets this device's token and hands it to the server, as one job. */
+function sendToken(send: (token: string) => Promise<ApiResult>): Promise<ApiResult> {
+	return oneAtATime(async () => {
+		// The person before me signed out, but this device was not forgotten yet.
+		if (mustForget()) await forgetToken();
+
+		return within(REGISTER_TIMEOUT_MS, async (late): Promise<ApiResult> => {
+			const token = await currentToken();
+			if (!token || late()) return { ok: false, reason: 'no-token' };
+
+			return send(token);
+		});
+	}).catch((error) => ({ ok: false, reason: error instanceof Error ? error.message : 'unknown-error' }));
+}
+
+/**
+ * Asks for permission when needed, then sends the token. MUST be called from a
+ * user gesture so the permission prompt isn't blocked.
+ */
+async function askAndSendToken(send: (token: string) => Promise<ApiResult>): Promise<ApiResult> {
+	const support = getPushSupport();
+	if (!support.supported) return { ok: false, reason: support.reason };
+
+	const permission = await Notification.requestPermission();
+	if (permission !== 'granted') return { ok: false, reason: 'permission-denied' };
+
+	return sendToken(send);
+}
+
+export type EnablePushResult = { ok: true } | { ok: false; reason: string };
+
+/**
+ * Global opt-in (the header bell): mint a token and register it server-side,
+ * which reaches all of the user's push-enabled subscriptions.
+ */
+export async function enablePush(): Promise<EnablePushResult> {
+	const result = await askAndSendToken((token) => postPush({ action: 'register', token }));
+
+	return result.ok ? { ok: true } : result;
+}
 
 /**
  * Push was allowed earlier: register this device again at startup, without a
@@ -254,15 +280,8 @@ const hasPush = (): boolean => getPushSupport().supported && getPermission() ===
  * way back. It also renews a token that the browser changed.
  */
 export async function registerQuietly(): Promise<void> {
-	if (!hasPush()) return;
-	await oneAtATime(async () => {
-		// The person before me signed out, but this device was not forgotten yet.
-		if (mustForget()) await forgetToken();
-		const token = await currentToken();
-		if (token) await postPush({ action: 'register', token });
-	}).catch(() => {
-		// Best effort: the next start tries again.
-	});
+	// Best effort: the next start tries again.
+	if (hasPush()) await sendToken((token) => postPush({ action: 'register', token }));
 }
 
 /** Starting signed out: finish a sign-out that could not forget this device. */
@@ -270,8 +289,6 @@ export async function finishForgetting(): Promise<void> {
 	if (!mustForget() || !hasPush()) return;
 	await oneAtATime(forgetToken).catch(() => {});
 }
-
-const FORGET_TIMEOUT_MS = 5_000;
 
 /**
  * Signing out: first stop pushes to this device, while the server still knows
@@ -291,7 +308,9 @@ export async function forgetDevice(endSession: () => Promise<void>): Promise<voi
 			await ended;
 		});
 	});
-	await Promise.race([forgotten, new Promise((resolve) => setTimeout(resolve, FORGET_TIMEOUT_MS))]);
+	const result = await Promise.race([forgotten, after(SIGN_OUT_TIMEOUT_MS)]);
+	// Another job holds this device: at least nothing may arrive after I left.
+	if (result === 'timeout') await Promise.race([closeChannel().catch(() => {}), after(1_000)]);
 	try {
 		await endSession();
 	} finally {
@@ -303,29 +322,19 @@ export type FollowResult = { ok: true; following: boolean } | { ok: false; reaso
 
 /** Follow a specific question for push (per-question opt-in). */
 export async function followQuestion(statementId: string): Promise<FollowResult> {
-	const tokenResult = await ensurePushToken();
-	if (!tokenResult.ok) return { ok: false, reason: tokenResult.reason };
+	const result = await askAndSendToken((token) => postPush({ action: 'follow', statementId, token }));
 
-	const result = await postPush({
-		action: 'follow',
-		statementId,
-		token: tokenResult.token,
-	});
-	if (!result.ok) return { ok: false, reason: result.reason };
-
-	return { ok: true, following: true };
+	return result.ok ? { ok: true, following: true } : result;
 }
 
 /** Stop push for a specific question. */
 export async function unfollowQuestion(statementId: string): Promise<FollowResult> {
-	// Best-effort: include the token so the server can drop it from the old `tokens[]` list.
-	const tokenResult = await ensurePushToken();
-	const token = tokenResult.ok ? tokenResult.token : undefined;
+	const send = (token?: string) => postPush({ action: 'unfollow', statementId, token });
+	// With the token the server can also drop it from the old `tokens[]` list.
+	let result = hasPush() ? await sendToken(send) : await send();
+	if (!result.ok) result = await send();
 
-	const result = await postPush({ action: 'unfollow', statementId, token });
-	if (!result.ok) return { ok: false, reason: result.reason };
-
-	return { ok: true, following: false };
+	return result.ok ? { ok: true, following: false } : result;
 }
 
 export type SubscriptionState = 'unsubscribed' | 'instant' | 'daily' | 'weekly' | 'muted';
@@ -339,14 +348,11 @@ export async function setQuestionFrequency(
 	statementId: string,
 	state: SubscriptionState,
 ): Promise<{ ok: true; state: SubscriptionState } | { ok: false; reason: string }> {
-	// For instant we want push too; mint a token (best-effort, user gesture).
-	let token: string | undefined;
-	if (state === 'instant') {
-		const tokenResult = await ensurePushToken();
-		if (tokenResult.ok) token = tokenResult.token;
-	}
-
-	const result = await postPush({ action: 'setFrequency', statementId, state, token });
+	const send = (token?: string) => postPush({ action: 'setFrequency', statementId, state, token });
+	// For instant we want push too (best effort, user gesture). The choice itself is
+	// saved also without a token.
+	let result = state === 'instant' ? await askAndSendToken(send) : await send();
+	if (!result.ok && state === 'instant') result = await send();
 	if (!result.ok) return { ok: false, reason: result.reason };
 
 	return { ok: true, state };

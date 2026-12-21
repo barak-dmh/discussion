@@ -1,6 +1,7 @@
 /** Checks what the settings page sends before it is stored: pushes are decided by it. */
 import { NotificationFrequency } from '@freedi/shared-types';
 import type { NotificationSettings } from '@freedi/shared-types';
+import { isTimezone } from '$lib/quietHours';
 
 type Fields = Record<string, unknown>;
 
@@ -10,17 +11,6 @@ const isObject = (value: unknown): value is Fields =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 const isBoolean = (value: unknown): boolean => typeof value === 'boolean';
 const isTime = (value: unknown): boolean => typeof value === 'string' && TIME.test(value);
-
-function isTimezone(value: unknown): boolean {
-	if (typeof value !== 'string' || !value) return false;
-	try {
-		new Intl.DateTimeFormat('en', { timeZone: value });
-
-		return true;
-	} catch {
-		return false;
-	}
-}
 
 /** The fields the page may change, and what a good value looks like. */
 const CHECKS: Record<string, (value: unknown) => boolean> = {

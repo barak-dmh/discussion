@@ -44,7 +44,7 @@ describe.each(['with Web Locks', 'without Web Locks'])('this push device, %s', (
 			serviceWorker: { register: async () => registration, getRegistration: async () => registration },
 			...(kind === 'with Web Locks' ? { locks } : {}),
 		});
-		const Notification = { permission: 'granted' };
+		const Notification = { permission: 'granted', requestPermission: async () => 'granted' };
 		vi.stubGlobal('Notification', Notification);
 		vi.stubGlobal('window', {
 			Notification,
@@ -119,7 +119,48 @@ describe.each(['with Web Locks', 'without Web Locks'])('this push device, %s', (
 		await vi.advanceTimersByTimeAsync(5_000);
 		await signingOut;
 		expect(steps).toEqual(['session ended']);
+		expect(unsubscribe).toHaveBeenCalled();
 		expect(storage.has(FORGET)).toBe(true);
+	});
+
+	it('closes the push channel when another job hangs, and does not register later', async () => {
+		vi.useFakeTimers();
+		let answer: (token: string) => void = () => {};
+		getToken.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		const registering = push.registerQuietly();
+		await vi.advanceTimersByTimeAsync(10);
+		const signingOut = push.forgetDevice(endSession);
+		await vi.advanceTimersByTimeAsync(5_000);
+		await signingOut;
+		expect(unsubscribe).toHaveBeenCalledOnce();
+		expect(steps).toEqual(['session ended']);
+
+		await vi.advanceTimersByTimeAsync(10_000);
+		answer('token');
+		await registering;
+		expect(steps).toEqual(['session ended', 'unregister', 'deleted']);
+		expect(storage.has(FORGET)).toBe(false);
+	});
+
+	it.each([
+		['turning on push', 'register', () => push.enablePush()],
+		['following a question', 'follow', () => push.followQuestion('q')],
+		['choosing instant', 'setFrequency', () => push.setQuestionFrequency('q', 'instant')],
+	])('%s waits until the session has ended', async (_, action, start) => {
+		let started: Promise<unknown> | undefined;
+		await push.forgetDevice(async () => {
+			started = start();
+			await later(20);
+			steps.push('session ended');
+		});
+		await started;
+		expect(steps).toEqual(['unregister', 'deleted', 'session ended', action]);
+	});
+
+	it('stops following also when there is no token', async () => {
+		getToken.mockRejectedValueOnce(new Error('offline'));
+		expect(await push.unfollowQuestion('q')).toEqual({ ok: true, following: false });
+		expect(steps).toEqual(['unfollow']);
 	});
 
 	it('does nothing at a normal signed-out start', async () => {

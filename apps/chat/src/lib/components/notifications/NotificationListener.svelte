@@ -36,6 +36,7 @@
 	}
 
 	function onGroupChange(groupId: string) {
+		listIsOld = true;
 		// I am reading it right now: the page watches this group too, marks it seen and refreshes.
 		if (readingGroup() === groupId) return;
 		clearTimeout(changeTimer);
@@ -48,18 +49,20 @@
 	/**
 	 * New counters for the chat list, only while it is on screen. Reloading
 	 * during a navigation would cancel it, and the tap that started it is lost,
-	 * so then it waits: the list being loaded may already miss this message.
+	 * so then it waits. On another page it waits too: the browser may already
+	 * have loaded the list ahead, when the pointer rested on a link to it.
 	 */
 	function reloadChatList() {
-		listIsOld = Boolean(navigating.to);
-		if (listIsOld || page.url.pathname !== '/chats') return;
+		if (navigating.to || page.url.pathname !== '/chats') return;
+		listIsOld = false;
 		void invalidate('chat:unread');
 	}
 
 	afterNavigate(({ to }) => {
 		void refresh();
-		if (listIsOld && to?.url.pathname === '/chats') void invalidate('chat:unread');
+		if (!listIsOld || to?.url.pathname !== '/chats') return;
 		listIsOld = false;
+		void invalidate('chat:unread');
 	});
 
 	function onVisible() {

@@ -38,8 +38,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const { action, statementId, token, state } = body;
 
-	// setFrequency is the only action that may run without a token (e.g. daily/mute).
-	if (action !== 'setFrequency' && !token) {
+	// Choosing less, or nothing, must also work on a device without push.
+	if (action !== 'setFrequency' && action !== 'unfollow' && !token) {
 		return json({ error: 'Missing token' }, { status: 400 });
 	}
 

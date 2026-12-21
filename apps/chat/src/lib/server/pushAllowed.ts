@@ -4,12 +4,7 @@
  */
 import { NotificationFrequency, createDefaultNotificationSettings } from '@freedi/shared-types';
 import type { NotificationSettings, QuietHours, StatementSubscription } from '@freedi/shared-types';
-
-/**
- * For quiet hours when we don't know the person's zone: they never saved the
- * settings page, or saved it when it still stored 'UTC' for everybody.
- */
-const DEFAULT_TIMEZONE = 'Asia/Jerusalem';
+import { DEFAULT_TIMEZONE, appliedZone } from '$lib/quietHours';
 
 /** Minutes since midnight, 'HH:mm' → number; NaN when it is not a time. */
 function minutesOf(time: unknown): number {
@@ -18,20 +13,16 @@ function minutesOf(time: unknown): number {
 	return Number(h) * 60 + Number(m);
 }
 
-/** The wall-clock minute of `now` in `timezone` (our default zone when theirs is unknown). */
-function localMinute(now: number, timezone: string): number {
-	const format = (timeZone: string) =>
-		new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
-			now,
-		);
-	let text: string;
-	try {
-		text = format(timezone === 'UTC' ? DEFAULT_TIMEZONE : timezone);
-	} catch {
-		text = format(DEFAULT_TIMEZONE);
-	}
+/** The wall-clock minute of `now` in someone's zone (our default when theirs is unknown). */
+function localMinute(now: number, zone: unknown): number {
+	const format = new Intl.DateTimeFormat('en-GB', {
+		timeZone: appliedZone(zone),
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23',
+	});
 
-	return minutesOf(text);
+	return minutesOf(format.format(now));
 }
 
 export function inQuietHours(quiet: QuietHours | undefined, now: number): boolean {

@@ -18,7 +18,7 @@
 
 <svelte:head>
 	<title>{data.displayName} — WizCol-Chat</title>
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+	<!-- eslint-disable-next-line svelte/no-at-html-tags, no-useless-escape -->
 	{@html `<script type="application/ld+json">${jsonLd}<\/script>`}
 </svelte:head>
 

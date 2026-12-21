@@ -9,6 +9,8 @@
 	import { toasts, dismissToast, type Toast } from '$lib/stores/notifications';
 
 	const AUTO_DISMISS_MS = 6000;
+	// Not reactive on purpose: the effect below writes to it and must not rerun for that.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	// Schedule auto-dismiss for any toast we haven't seen yet.

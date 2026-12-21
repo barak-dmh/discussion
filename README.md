@@ -102,9 +102,13 @@ These need Cloud Functions, which a free project doesn't have. Try them on the
 4. Check that nothing broke:
 
    ```
+   npm run lint
    npm test
    npm run check
    ```
+
+   Warnings from `packages` and `functions` are fine: that code is copied from Freedi-app.
+   `npm run lint -- --fix` repairs the simple mistakes for you.
 
 5. Send it to your fork:
 

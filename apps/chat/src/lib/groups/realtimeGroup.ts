@@ -34,6 +34,8 @@ export function subscribeToGroupMessages(
 			const stop = onSnapshot(
 				q,
 				(snap) => {
+					// Offline, Firestore answers from an empty cache: that says nothing.
+					if (snap.empty && snap.metadata.fromCache) return;
 					const messages = snap.docs
 						.map((d) => d.data() as Statement)
 						.filter(isMessage)

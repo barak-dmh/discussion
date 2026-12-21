@@ -2,7 +2,7 @@
 	import { get } from 'svelte/store';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { auth, functionsClient } from '$lib/firebaseClient';
+	import { auth, functionsClient, startSession } from '$lib/firebaseClient';
 	import { t } from '$lib/i18n';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import WelcomeCard from '$lib/components/messenger/WelcomeCard.svelte';
@@ -21,11 +21,7 @@
 			const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
 			const cred = await signInWithPopup(a, new GoogleAuthProvider());
 			const idToken = await cred.user.getIdToken();
-			await fetch('/api/session', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ idToken }),
-			});
+			await startSession(idToken);
 
 			const [fns, { httpsCallable }] = await Promise.all([
 				functionsClient(),

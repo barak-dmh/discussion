@@ -7,6 +7,10 @@ declare global {
 			/** Language code resolved per-request (cookie → Accept-Language → en). */
 			lang: string;
 		}
+		interface PageData {
+			/** The screen opened from memory; a refresh follows (`$lib/screens.ts`). */
+			fromMemory?: boolean;
+		}
 	}
 
 	/** Minimal authenticated user resolved by hooks.server.ts from the session cookie. */

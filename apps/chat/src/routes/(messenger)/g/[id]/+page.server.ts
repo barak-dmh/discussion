@@ -1,21 +1,11 @@
 /** `/g/[id]` — one group: messages, composer, join/leave, join requests. */
 import { fail } from '@sveltejs/kit';
-import type { Actions, PageServerLoad } from './$types';
-import { loadGroup } from '$lib/server/groups';
+import type { Actions } from './$types';
 import { joinWithCommunity, markSeen, sendGroupMessage } from '$lib/server/groupWrites';
 import { membershipActions } from '$lib/server/membershipActions';
 import { messageOf, statusOf } from '$lib/server/groupForms';
 import { requireUser } from '$lib/server/requireUser';
 import { getStatement } from '$lib/server/conversation';
-
-export const load: PageServerLoad = async ({ locals, params, url }) => {
-	const user = requireUser(locals.user, url);
-	// No writes here: SvelteKit also runs `load` to preload a link on hover or touch,
-	// and that must not mark the group as read. The page posts `?/seen` once shown.
-	const group = await loadGroup(params.id, user.uid);
-
-	return { ...group, uid: user.uid };
-};
 
 export const actions: Actions = {
 	...membershipActions,

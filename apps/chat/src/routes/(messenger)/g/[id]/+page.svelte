@@ -5,6 +5,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { lang, t, tp } from '$lib/i18n';
 	import { refreshBadge } from '$lib/badge';
+	import { updateScreen } from '$lib/screens';
 	import { dayChip } from '$lib/groups/dates';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
@@ -60,8 +61,10 @@
 	const pendingIds = $derived(new Set(pending.map((p) => p.statementId)));
 	// Newest message that was there when the page loaded: later ones arrive while I watch.
 	const loadedUpTo = $derived(data.messages[data.messages.length - 1]?.createdAt ?? 0);
-	const rows = $derived(layoutConversation(messages, data.uid, data.myLastRead, loadedUpTo));
-	const unread = $derived(countUnread(messages, data.uid, data.myLastRead, loadedUpTo));
+	// A remembered group knows only my visit before last: wait for the fresh one.
+	const myLastRead = $derived(data.fromMemory ? 0 : data.myLastRead);
+	const rows = $derived(layoutConversation(messages, data.uid, myLastRead, loadedUpTo));
+	const unread = $derived(countUnread(messages, data.uid, myLastRead, loadedUpTo));
 	const readUpTo = $derived(Math.max(data.readByAllUpTo ?? 0, polledReadUpTo ?? 0) || null);
 	// My newest confirmed message that nobody has finished reading yet.
 	const awaitingRead = $derived.by(() => {
@@ -113,15 +116,28 @@
 	}
 
 	let seenWaiting = false;
+	/** Something on this screen was not reported as seen yet. */
+	let unreported = false;
 
 	/**
 	 * Tell the server I have seen the group up to now (clears the badge, moves my
 	 * read time). Behind another window nothing is read yet: wait for the focus.
 	 */
 	function postSeen() {
+		// The fresh data must come first: it says where I stopped reading, and
+		// this moves that. The effect below calls again once it is here.
+		if (!fresh) return;
 		seenWaiting = !document.hasFocus();
-		if (seenWaiting) return;
-		fetch('?/seen', {
+		if (!seenWaiting) sendSeen(groupId);
+	}
+
+	function sendSeen(id: string) {
+		unreported = false;
+		updateScreen('chats', (list) => ({
+			...list,
+			chats: list.chats.map((row) => (row.group.statementId === id ? { ...row, unread: 0 } : row)),
+		}));
+		fetch(`/g/${id}?/seen`, {
 			method: 'POST',
 			body: new FormData(),
 			headers: { 'x-sveltekit-action': 'true' },
@@ -138,6 +154,7 @@
 
 	let seenTimer: ReturnType<typeof setTimeout> | undefined;
 	function reportSeen() {
+		unreported = true;
 		clearTimeout(seenTimer);
 		seenTimer = setTimeout(postSeen, SEEN_DEBOUNCE_MS);
 	}
@@ -148,6 +165,7 @@
 	const accessScope = $derived(data.group.accessScope);
 	const readable = $derived(data.canRead);
 	const member = $derived(isMember);
+	const fresh = $derived(!data.fromMemory);
 
 	$effect(() => {
 		live = null;
@@ -158,12 +176,14 @@
 		reactionsShownId = null;
 		scrollToFirstUnread();
 		if (!readable) return;
-		if (member) postSeen();
-
+		const id = groupId;
+		const mayReport = member;
+		unreported = mayReport;
 		let first = true;
-		const stop = subscribeToGroupMessages({ statementId: groupId, accessScope }, (next) => {
+		const stop = subscribeToGroupMessages({ statementId: id, accessScope }, (next) => {
 			const stick = first || isNearBottom();
 			live = next;
+			updateScreen(`g/${id}`, (group) => ({ ...group, messages: next }));
 			forgetConfirmedPicks(next);
 			if (stick && !first) scrollToEnd(true);
 			if (!first) reportSeen();
@@ -172,14 +192,23 @@
 
 		// The server may count a message some time after it arrived. What was marked
 		// seen before that is one short, so mark it again when the count changes.
-		const stopCount = member ? watchGroups([groupId], reportSeen) : undefined;
+		const stopCount = mayReport ? watchGroups([id], reportSeen) : undefined;
 
 		return () => {
 			stop();
 			stopCount?.();
 			seenWaiting = false;
 			clearTimeout(seenTimer);
+			// I left before the refresh or the timer: what was on screen is still seen.
+			if (mayReport && unreported && document.hasFocus()) sendSeen(id);
 		};
+	});
+
+	$effect(() => {
+		void groupId;
+		if (!readable || !member || !fresh) return;
+		if (untrack(() => atBottom)) scrollToFirstUnread();
+		untrack(postSeen);
 	});
 
 	// Others reading my message changes no message, so the live listener cannot

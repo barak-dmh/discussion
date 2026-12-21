@@ -7,6 +7,7 @@
  * get the number inside the app.
  */
 import { writable } from 'svelte/store';
+import { sessionLost } from './session';
 
 export const unreadTotal = writable(0);
 
@@ -48,6 +49,7 @@ export async function refreshBadge(): Promise<string[] | null> {
 		// Signed out, or the login expired: nothing is waiting for anyone here.
 		if (res.status === 401) {
 			if (request === latest) await show(0).catch(() => {});
+			sessionLost();
 
 			return null;
 		}

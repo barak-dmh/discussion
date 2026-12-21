@@ -4,13 +4,18 @@
   live on each question, not here.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/i18n';
+	import { appliedZone, deviceTimezone, isKnownZone } from '$lib/quietHours';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import { NotificationFrequency, type NotificationSettings } from '@freedi/shared-types';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	const DEFAULT_START = '21:00';
+	const DEFAULT_END = '08:00';
+	const TIME = /^\d\d:\d\d$/;
 
 	// Plain (non-reactive) snapshot of the loaded settings — the form below is an
 	// intentional editable copy seeded once from this initial load.
@@ -21,8 +26,15 @@
 	let channelEmail = $state(initial.defaultChannels.email);
 	let frequency = $state<NotificationFrequency>(initial.defaultFrequency);
 	let quietEnabled = $state(initial.quietHours?.enabled ?? false);
-	let quietStart = $state(initial.quietHours?.startTime ?? '21:00');
-	let quietEnd = $state(initial.quietHours?.endTime ?? '08:00');
+	let quietStart = $state(initial.quietHours?.startTime ?? DEFAULT_START);
+	let quietEnd = $state(initial.quietHours?.endTime ?? DEFAULT_END);
+
+	let stored = $state(initial.quietHours);
+	let deviceZone = $state('');
+	onMount(() => (deviceZone = deviceTimezone()));
+	const untouched = $derived(stored?.startTime === quietStart && stored?.endTime === quietEnd);
+	// The zone these hours count in: as stored, or this device's once I change them.
+	const quietZone = $derived(untouched ? appliedZone(stored?.timezone) : deviceZone);
 
 	let saving = $state(false);
 	let savedAt = $state(0);
@@ -35,27 +47,24 @@
 		{ value: NotificationFrequency.NONE, label: () => $t('Off') },
 	];
 
-	function browserTimezone(): string {
-		try {
-			return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-		} catch {
-			return 'UTC';
-		}
-	}
-
 	async function save() {
 		saving = true;
 		error = '';
+		// A cleared time cannot be saved: put the usual one back, where it is visible.
+		if (!TIME.test(quietStart)) quietStart = DEFAULT_START;
+		if (!TIME.test(quietEnd)) quietEnd = DEFAULT_END;
+		const quietHours = {
+			enabled: quietEnabled,
+			startTime: quietStart,
+			endTime: quietEnd,
+			// Hours I did not touch stay in their own zone, also when I am travelling.
+			timezone: untouched && isKnownZone(stored?.timezone) ? stored.timezone : deviceTimezone(),
+		};
 		const patch: Partial<NotificationSettings> = {
 			muted,
 			defaultChannels: { inApp: channelInApp, push: channelPush, email: channelEmail },
 			defaultFrequency: frequency,
-			quietHours: {
-				enabled: quietEnabled,
-				startTime: quietStart,
-				endTime: quietEnd,
-				timezone: data.settings.quietHours?.timezone ?? browserTimezone(),
-			},
+			quietHours,
 		};
 		try {
 			const res = await fetch('/api/notifications/settings', {
@@ -64,6 +73,7 @@
 				body: JSON.stringify({ patch }),
 			});
 			if (!res.ok) throw new Error('save-failed');
+			stored = quietHours;
 			savedAt = Date.now();
 		} catch {
 			error = $t('Could not save. Please try again.');
@@ -148,6 +158,7 @@
 					<input type="time" bind:value={quietEnd} />
 				</label>
 			</div>
+			<span class="settings__row-sub" dir="ltr">{quietZone}</span>
 		{/if}
 	</fieldset>
 

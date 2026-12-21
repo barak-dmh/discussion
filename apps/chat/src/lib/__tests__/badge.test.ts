@@ -68,4 +68,33 @@ describe('app icon badge', () => {
 		expect(await refreshBadge()).toEqual(['g1']);
 		expect(get(unreadTotal)).toBe(6);
 	});
+
+	it('clears the number when the login has expired', async () => {
+		vi.stubGlobal('fetch', async () => answer(5));
+		await refreshBadge();
+		vi.stubGlobal('fetch', async () => ({ ok: false, status: 401, json: async () => ({}) }));
+		expect(await refreshBadge()).toBeNull();
+		expect(clearAppBadge).toHaveBeenCalledOnce();
+		expect(get(unreadTotal)).toBe(0);
+	});
+
+	it('leaves out the group I am reading in the focused window', async () => {
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', async (url: string) => {
+			asked.push(url);
+
+			return answer(1);
+		});
+		vi.stubGlobal('window', { location: { pathname: '/g/g7' } });
+		vi.stubGlobal('document', { hasFocus: () => true });
+		await refreshBadge();
+		vi.stubGlobal('document', { hasFocus: () => false });
+		await refreshBadge();
+		vi.stubGlobal('window', { location: { pathname: '/chats' } });
+		vi.stubGlobal('document', { hasFocus: () => true });
+		await refreshBadge();
+		vi.stubGlobal('window', { location: { pathname: '/g/g7/info' } });
+		await refreshBadge();
+		expect(asked).toEqual(['/api/unread?reading=g7', '/api/unread', '/api/unread', '/api/unread']);
+	});
 });

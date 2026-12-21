@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Written = { collection: string; id: string; data: Record<string, unknown> };
 
-const { written, updated } = vi.hoisted(() => ({
+const { written, updated, tokens, deleted } = vi.hoisted(() => ({
 	written: [] as Written[],
 	updated: [] as unknown[],
+	tokens: {} as Record<string, { userId: string }>,
+	deleted: [] as string[],
 }));
 
 vi.mock('firebase-admin/firestore', () => ({
@@ -23,6 +25,10 @@ vi.mock('../firebaseAdmin', () => ({
 				},
 				update: async (data: unknown) => {
 					updated.push(data);
+				},
+				get: async () => ({ exists: id in tokens, data: () => tokens[id] }),
+				delete: async () => {
+					deleted.push(id);
 				},
 			}),
 			where: () => {
@@ -55,6 +61,7 @@ import {
 	registerToken,
 	setQuestionFrequency,
 	unfollowQuestion,
+	unregisterToken,
 } from '../pushActions';
 
 const USER = { uid: 'u1', displayName: 'User', email: null, photoURL: null };
@@ -121,5 +128,25 @@ describe('pushActions: a token is delivered from pushNotifications only', () => 
 		await expect(followQuestion(USER as never, 'group-1', 'device-1')).rejects.toThrow();
 		await expect(setQuestionFrequency(USER as never, 'group-1', 'daily')).rejects.toThrow();
 		expect(writesTo(SUBS)).toHaveLength(0);
+	});
+});
+
+describe('unregisterToken (signing out)', () => {
+	beforeEach(() => {
+		deleted.length = 0;
+		for (const id of Object.keys(tokens)) delete tokens[id];
+		tokens['my-phone'] = { userId: 'u1' };
+		tokens['their-phone'] = { userId: 'someone-else' };
+	});
+
+	it("forgets this user's device", async () => {
+		await unregisterToken(USER, 'my-phone');
+		expect(deleted).toEqual(['my-phone']);
+	});
+
+	it("never removes another person's device", async () => {
+		await unregisterToken(USER, 'their-phone');
+		await unregisterToken(USER, 'unknown-phone');
+		expect(deleted).toEqual([]);
 	});
 });

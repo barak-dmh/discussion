@@ -6,11 +6,8 @@
  * Requires an authenticated session.
  */
 import { json, type RequestHandler } from '@sveltejs/kit';
-import {
-	getNotificationSettings,
-	updateNotificationSettings,
-	type NotificationSettingsPatch,
-} from '$lib/server/settingsActions';
+import { getNotificationSettings, updateNotificationSettings } from '$lib/server/settingsActions';
+import { isSettingsPatch } from '$lib/server/settingsPatch';
 
 export const GET: RequestHandler = async ({ locals, url }) => {
 	const user = locals.user;
@@ -33,19 +30,20 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const user = locals.user;
 	if (!user) return json({ error: 'Not authenticated' }, { status: 401 });
 
-	let body: { patch?: NotificationSettingsPatch };
+	let body: { patch?: unknown } | null;
 	try {
 		body = await request.json();
 	} catch {
 		return json({ error: 'Invalid JSON body' }, { status: 400 });
 	}
 
-	if (!body.patch || typeof body.patch !== 'object') {
-		return json({ error: 'Missing patch' }, { status: 400 });
+	const patch = body?.patch;
+	if (!isSettingsPatch(patch)) {
+		return json({ error: 'Invalid settings' }, { status: 400 });
 	}
 
 	try {
-		const settings = await updateNotificationSettings(user, body.patch);
+		const settings = await updateNotificationSettings(user, patch);
 
 		return json({ success: true, settings });
 	} catch (e) {

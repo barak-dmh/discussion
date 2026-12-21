@@ -4,6 +4,7 @@
  * via the admin SDK.
  *
  *  POST { action: 'register' }                  — store the device's token
+ *  POST { action: 'unregister' }                — signing out: forget the device's token
  *  POST { action: 'follow',   statementId }     — follow a question for push
  *  POST { action: 'unfollow', statementId }     — stop push for a question
  *  GET  ?statementId=...                         — current follow status
@@ -13,6 +14,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import {
 	registerToken,
+	unregisterToken,
 	followQuestion,
 	unfollowQuestion,
 	getFollowStatus,
@@ -36,8 +38,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const { action, statementId, token, state } = body;
 
-	// setFrequency is the only action that may run without a token (e.g. daily/mute).
-	if (action !== 'setFrequency' && !token) {
+	// Choosing less, or nothing, must also work on a device without push.
+	if (action !== 'setFrequency' && action !== 'unfollow' && !token) {
 		return json({ error: 'Missing token' }, { status: 400 });
 	}
 
@@ -45,6 +47,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		switch (action) {
 			case 'register': {
 				await registerToken(user, token as string);
+
+				return json({ success: true });
+			}
+			case 'unregister': {
+				await unregisterToken(user, token as string);
 
 				return json({ success: true });
 			}

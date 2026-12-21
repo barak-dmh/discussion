@@ -5,9 +5,10 @@
  */
 import { getMessaging } from 'firebase-admin/messaging';
 import { Collections } from '@freedi/shared-types';
-import type { Statement, StatementSubscription } from '@freedi/shared-types';
+import type { NotificationSettings, Statement, StatementSubscription } from '@freedi/shared-types';
 import { isActiveRole } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
+import { pushAllowed } from './pushAllowed';
 
 const MAX_IDS_PER_QUERY = 30;
 const MAX_TOKENS_PER_SEND = 500;
@@ -20,6 +21,17 @@ function chunks<T>(list: T[], size: number): T[][] {
 	);
 }
 
+/** The saved notification settings of these people; missing when never saved. */
+async function settingsOf(uids: string[]): Promise<Map<string, NotificationSettings>> {
+	if (uids.length === 0) return new Map();
+	const refs = uids.map((uid) => adminDb.collection(Collections.notificationSettings).doc(uid));
+	const snaps = await adminDb.getAll(...refs);
+
+	return new Map(
+		snaps.filter((snap) => snap.exists).map((snap) => [snap.id, snap.data() as NotificationSettings]),
+	);
+}
+
 export async function pushGroupMessage(message: Statement): Promise<void> {
 	const groupId = message.parentId;
 	const tokensOf = adminDb.collection(Collections.pushNotifications);
@@ -28,10 +40,15 @@ export async function pushGroupMessage(message: Statement): Promise<void> {
 		.where('statementId', '==', groupId)
 		.where('getPushNotification', '==', true)
 		.get();
-	const uids = subscriptions.docs
+	const members = subscriptions.docs
 		.map((d) => d.data() as StatementSubscription)
-		.filter((sub) => isActiveRole(sub.role) && sub.userId !== message.creatorId)
+		.filter((sub) => isActiveRole(sub.role) && sub.userId !== message.creatorId);
+	const settings = await settingsOf(members.map((sub) => sub.userId));
+	const now = Date.now();
+	const uids = members
+		.filter((sub) => pushAllowed(settings.get(sub.userId), sub, now))
 		.map((sub) => sub.userId);
+	if (uids.length === 0) return;
 	const found = await Promise.all(
 		chunks(uids, MAX_IDS_PER_QUERY).map((ids) => tokensOf.where('userId', 'in', ids).get()),
 	);

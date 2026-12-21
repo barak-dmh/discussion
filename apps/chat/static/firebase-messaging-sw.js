@@ -11,10 +11,16 @@
 
 const BADGE_RECHECK_MS = 3000;
 
-/** Same number as `src/lib/badge.ts`, for when the app is closed. */
+/**
+ * Same number as `src/lib/badge.ts`, for when nobody is looking at the app. A
+ * focused window sets the number itself: only the page knows for sure which
+ * group is on screen (`client.url` can still be the address it was opened with).
+ */
 async function updateBadge() {
 	if (!('setAppBadge' in navigator)) return;
 	try {
+		const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+		if (windows.some((client) => client.focused)) return;
 		const res = await fetch('/api/unread');
 		// 401: signed out, so no messages are waiting for anyone here.
 		if (!res.ok && res.status !== 401) return;

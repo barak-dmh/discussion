@@ -15,6 +15,21 @@ export const isBadgeSupported = (): boolean =>
 
 let latest = 0;
 
+/** The group I am reading now: open on the screen, in the window that has focus. */
+export function readingGroup(): string | undefined {
+	if (typeof document === 'undefined' || !document.hasFocus()) return undefined;
+
+	// The chat itself; its info page shows no messages.
+	return /^\/g\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
+}
+
+/** `/api/unread`, without the group I am reading. */
+function unreadUrl(): string {
+	const reading = readingGroup();
+
+	return reading ? `/api/unread?reading=${encodeURIComponent(reading)}` : '/api/unread';
+}
+
 async function show(unread: number): Promise<void> {
 	unreadTotal.set(unread);
 	if (!isBadgeSupported()) return;
@@ -23,12 +38,19 @@ async function show(unread: number): Promise<void> {
 
 /**
  * Ask the server for my unread total and show it. Keeps the old number when
- * offline. Returns the groups that were counted, or null without an answer.
+ * offline or on a server error; clears it when I am signed out. Returns the
+ * groups that were counted, or null without an answer.
  */
 export async function refreshBadge(): Promise<string[] | null> {
 	const request = ++latest;
 	try {
-		const res = await fetch('/api/unread');
+		const res = await fetch(unreadUrl());
+		// Signed out, or the login expired: nothing is waiting for anyone here.
+		if (res.status === 401) {
+			if (request === latest) await show(0).catch(() => {});
+
+			return null;
+		}
 		if (!res.ok) return null;
 		const { unread, groupIds } = (await res.json()) as { unread: number; groupIds: string[] };
 		// A slower, older answer must not overwrite a newer one. The system may

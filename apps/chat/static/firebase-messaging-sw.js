@@ -11,11 +11,23 @@
 
 const BADGE_RECHECK_MS = 3000;
 
-/** Same number as `src/lib/badge.ts`, for when the app is closed. */
+/** The group open in the focused window, as `readingGroup()` in `src/lib/badge.ts`. */
+async function readingGroup() {
+	const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+	const focused = windows.find((client) => client.focused);
+	if (!focused) return undefined;
+
+	return /^\/g\/([^/]+)\/?$/.exec(new URL(focused.url).pathname)?.[1];
+}
+
+/** Same number as `src/lib/badge.ts`, also when the app is closed. */
 async function updateBadge() {
 	if (!('setAppBadge' in navigator)) return;
 	try {
-		const res = await fetch('/api/unread');
+		const reading = await readingGroup();
+		const res = await fetch(
+			reading ? `/api/unread?reading=${encodeURIComponent(reading)}` : '/api/unread',
+		);
 		// 401: signed out, so no messages are waiting for anyone here.
 		if (!res.ok && res.status !== 401) return;
 		const unread = res.ok ? (await res.json()).unread : 0;

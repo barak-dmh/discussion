@@ -16,6 +16,7 @@ import type { Firestore } from 'firebase/firestore';
 import type { Auth } from 'firebase/auth';
 import type { Functions } from 'firebase/functions';
 import { clearBadge } from './badge';
+import { forgetDevice } from './push';
 
 /** Cloud Functions region for callables (matches functionConfig.region). */
 export const FUNCTIONS_REGION = 'me-west1';
@@ -180,6 +181,8 @@ export async function currentUser(): Promise<{ uid: string } | null> {
 
 /** Sign out of both the client Auth SDK and the server session cookie. */
 export async function signOutEverywhere(): Promise<void> {
+	// First, while the session still lets the server know who is asking.
+	await forgetDevice();
 	const a = await auth();
 	await a.signOut().catch(() => {
 		/* ignore */

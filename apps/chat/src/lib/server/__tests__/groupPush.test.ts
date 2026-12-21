@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { send, deleted, rows } = vi.hoisted(() => ({
 	send: vi.fn(),
@@ -19,14 +19,18 @@ vi.mock('../firebaseAdmin', () => {
 		get: async () => ({ docs: found.map(([id, row]) => ({ id, data: () => row })) }),
 	});
 
+	const docOf = (name: string, id: string) => ({
+		id,
+		get: async () => ({ id, exists: id in (rows[name] ?? {}), data: () => rows[name]?.[id] }),
+		delete: async () => deleted.push(id),
+	});
+
 	return {
 		adminDb: {
+			getAll: (...refs: ReturnType<typeof docOf>[]) => Promise.all(refs.map((ref) => ref.get())),
 			collection: (name: string) => ({
 				...query(Object.entries(rows[name] ?? {})),
-				doc: (id: string) => ({
-					get: async () => ({ data: () => rows[name]?.[id] }),
-					delete: async () => deleted.push(id),
-				}),
+				doc: (id: string) => docOf(name, id),
 			}),
 		},
 	};
@@ -55,6 +59,7 @@ describe('pushGroupMessage', () => {
 		send.mockReset();
 		send.mockImplementation(async ({ tokens }: { tokens: string[] }) => ({ responses: tokens.map(() => ({})) }));
 		rows.statements = { g1: { statement: 'Coffee' } };
+		rows.notificationSettings = {};
 		rows.statementsSubscribe = {
 			a: member('me'),
 			b: member('friend'),
@@ -90,5 +95,81 @@ describe('pushGroupMessage', () => {
 		send.mockResolvedValue({ responses: [{ error: { code: 'messaging/registration-token-not-registered' } }] });
 		await pushGroupMessage(MESSAGE);
 		expect(deleted).toEqual(['friend-phone']);
+	});
+
+	describe('respects the settings page', () => {
+		const NOON_UTC = Date.UTC(2026, 11, 21, 12, 0);
+		const saved = (more = {}) => ({
+			userId: 'friend',
+			muted: false,
+			defaultChannels: { push: true, inApp: true, email: false },
+			defaultFrequency: 'instant',
+			...more,
+		});
+		const reached = async () => {
+			send.mockClear();
+			await pushGroupMessage(MESSAGE);
+
+			return send.mock.calls.flatMap(([call]) => call.tokens);
+		};
+
+		beforeEach(() => {
+			vi.useFakeTimers({ now: NOON_UTC, toFake: ['Date'] });
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('pushes when the settings allow it', async () => {
+			rows.notificationSettings.friend = saved();
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
+		it.each([
+			['pause all notifications', { muted: true }],
+			['push switched off', { defaultChannels: { push: false, inApp: true, email: false } }],
+			['a daily digest instead', { defaultFrequency: 'daily' }],
+			['a weekly digest instead', { defaultFrequency: 'weekly' }],
+			['nothing at all', { defaultFrequency: 'none' }],
+			[
+				'quiet hours now (14:00 in Jerusalem)',
+				{ quietHours: { enabled: true, startTime: '13:00', endTime: '15:00', timezone: 'Asia/Jerusalem' } },
+			],
+			[
+				'quiet hours over midnight',
+				{ quietHours: { enabled: true, startTime: '11:00', endTime: '08:00', timezone: 'UTC' } },
+			],
+		])('skips %s', async (_, more) => {
+			rows.notificationSettings.friend = saved(more);
+			expect(await reached()).toEqual([]);
+			expect(send).not.toHaveBeenCalled();
+		});
+
+		it('pushes outside quiet hours', async () => {
+			rows.notificationSettings.friend = saved({
+				quietHours: { enabled: true, startTime: '21:00', endTime: '08:00', timezone: 'Asia/Jerusalem' },
+			});
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
+		it('ignores quiet hours that are switched off', async () => {
+			rows.notificationSettings.friend = saved({
+				quietHours: { enabled: false, startTime: '11:00', endTime: '13:00', timezone: 'UTC' },
+			});
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
+		it('skips a group snoozed until later, and pushes once it ends', async () => {
+			rows.statementsSubscribe.b = member('friend', { mutedUntil: NOON_UTC + 60_000 });
+			expect(await reached()).toEqual([]);
+			rows.statementsSubscribe.b = member('friend', { mutedUntil: NOON_UTC - 60_000 });
+			expect(await reached()).toEqual(['friend-phone']);
+		});
+
+		it("follows a group's own frequency over the default", async () => {
+			rows.notificationSettings.friend = saved();
+			rows.statementsSubscribe.b = member('friend', { notificationFrequency: 'daily' });
+			expect(await reached()).toEqual([]);
+		});
 	});
 });

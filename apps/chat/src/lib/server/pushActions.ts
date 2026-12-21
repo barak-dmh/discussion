@@ -75,6 +75,16 @@ export async function registerToken(user: SessionUser, token: string): Promise<v
 }
 
 /**
+ * Signing out: this device stops getting pushes for this user. Only the
+ * user's own token can go, so nobody can switch off another person's device.
+ */
+export async function unregisterToken(user: SessionUser, token: string): Promise<void> {
+	const ref = adminDb.collection(Collections.pushNotifications).doc(token);
+	const snap = await ref.get();
+	if (snap.exists && snap.data()?.userId === user.uid) await ref.delete();
+}
+
+/**
  * Follow a question for push: upsert the user's subscription with
  * `getPushNotification: true`, and register the device. Idempotent.
  */

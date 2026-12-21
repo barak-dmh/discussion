@@ -120,13 +120,22 @@ export async function loadMyChats(uid: string): Promise<ChatRow[]> {
 }
 
 /** My groups and the unread messages in all of them: the sum of the badges on screen 1. */
-export async function loadUnread(uid: string): Promise<{ unread: number; groupIds: string[] }> {
+/**
+ * My unread messages in all my groups. `reading` is a group open on my screen
+ * right now: its messages are being read, so they don't count.
+ */
+export async function loadUnread(
+	uid: string,
+	reading?: string,
+): Promise<{ unread: number; groupIds: string[] }> {
 	const subs = (await mySubscriptions(uid)).filter((s) => s.parentId && s.parentId !== TOP_PARENT);
 	const groups = await getMany(subs.map((s) => s.statementId));
 	const shown = subs.filter((s) => groups.has(s.statementId) && !groups.get(s.statementId)?.hide);
 
 	return {
-		unread: shown.reduce((sum, s) => sum + unreadCount(groups.get(s.statementId) ?? {}, s), 0),
+		unread: shown
+			.filter((s) => s.statementId !== reading)
+			.reduce((sum, s) => sum + unreadCount(groups.get(s.statementId) ?? {}, s), 0),
 		groupIds: shown.map((s) => s.statementId).sort(),
 	};
 }

@@ -54,7 +54,8 @@
 				enabled: quietEnabled,
 				startTime: quietStart,
 				endTime: quietEnd,
-				timezone: data.settings.quietHours?.timezone ?? browserTimezone(),
+				// The hours on screen are this device's local time. The default doc says UTC.
+				timezone: browserTimezone(),
 			},
 		};
 		try {

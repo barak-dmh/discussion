@@ -7,10 +7,11 @@
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { afterNavigate, invalidate } from '$app/navigation';
-	import { refreshBadge } from '$lib/badge';
+	import { navigating, page } from '$app/state';
+	import { readingGroup, refreshBadge } from '$lib/badge';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import { listenForPush, subscribeToNotifications } from '$lib/notifications';
-	import { getPermission, isStandalone } from '$lib/push';
+	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
 	import type { NotificationType } from '@freedi/shared-types';
 
 	let { uid, seed = [] }: { uid: string; seed?: NotificationType[] } = $props();
@@ -35,12 +36,22 @@
 
 	function onGroupChange(groupId: string) {
 		// I am reading it right now: the page marks it seen and refreshes by itself.
-		if (window.location.pathname === `/g/${groupId}` && document.hasFocus()) return;
+		if (readingGroup() === groupId) return;
 		clearTimeout(changeTimer);
 		changeTimer = setTimeout(() => {
 			void refresh();
-			void invalidate('chat:unread');
+			reloadChatList();
 		}, CHANGE_DEBOUNCE_MS);
+	}
+
+	/**
+	 * New counters for the chat list, only while it is on screen. Reloading
+	 * during a navigation would cancel it, and the tap that started it is lost.
+	 * A page that is still loading gets fresh numbers from its own load.
+	 */
+	function reloadChatList() {
+		if (navigating.to || page.url.pathname !== '/chats') return;
+		void invalidate('chat:unread');
 	}
 
 	afterNavigate(() => void refresh());
@@ -57,6 +68,7 @@
 		let stopFg: (() => void) | undefined;
 		if (getPermission() === 'granted') {
 			void listenForPush($t('New activity')).then((fn) => (stopFg = fn));
+			void registerQuietly();
 		}
 
 		// Safety net for the installed app, in case the live connection drops.

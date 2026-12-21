@@ -191,6 +191,59 @@ export async function enablePush(): Promise<EnablePushResult> {
 	return { ok: true };
 }
 
+/**
+ * Push was allowed earlier: register this device again at startup, without a
+ * prompt. People whose first try hung on "Enabling…" got the permission but no
+ * saved device, and the app hides the button for them, so this is their only
+ * way back. It also renews a token that the browser changed.
+ */
+export async function registerQuietly(): Promise<void> {
+	if (!getPushSupport().supported || getPermission() !== 'granted') return;
+	// A sign-out that is still forgetting this device would delete the token
+	// right after we register it: let it finish first.
+	await forgetting;
+	try {
+		const token = await currentToken();
+		if (token) await postPush({ action: 'register', token });
+	} catch {
+		// Best effort: the next start tries again.
+	}
+}
+
+/** This device's token, without asking for permission. */
+async function currentToken(): Promise<string | null> {
+	const registration = await registerServiceWorker();
+	const messaging = await getMessagingClient();
+	const { getToken } = await import('firebase/messaging');
+
+	return (await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration })) || null;
+}
+
+const FORGET_TIMEOUT_MS = 5_000;
+
+/** The last sign-out's work on this device, which may outlive its timeout. */
+let forgetting: Promise<void> = Promise.resolve();
+
+/**
+ * Signing out: stop pushes to this device. Call it while still signed in, so
+ * the server accepts the request. The server forgets the token, then the
+ * browser drops it, so a push already on its way finds no device. Never blocks
+ * signing out for more than a few seconds.
+ */
+export async function forgetDevice(): Promise<void> {
+	if (typeof window === 'undefined' || !getPushSupport().supported) return;
+	if (getPermission() !== 'granted') return;
+	const forget = (async () => {
+		const token = await currentToken();
+		if (!token) return;
+		await postPush({ action: 'unregister', token });
+		const { deleteToken } = await import('firebase/messaging');
+		await deleteToken(await getMessagingClient());
+	})().catch(() => {});
+	forgetting = forget;
+	await Promise.race([forget, new Promise((resolve) => setTimeout(resolve, FORGET_TIMEOUT_MS))]);
+}
+
 export type FollowResult = { ok: true; following: boolean } | { ok: false; reason: string };
 
 /** Follow a specific question for push (per-question opt-in). */

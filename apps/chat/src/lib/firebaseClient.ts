@@ -18,6 +18,7 @@ import type { Functions } from 'firebase/functions';
 import { clearBadge } from './badge';
 import { forgetDevice } from './push';
 import { forgetScreens } from './screens';
+import { tellOtherTabs } from './session';
 
 /** Cloud Functions region for callables (matches functionConfig.region). */
 export const FUNCTIONS_REGION = 'me-west1';
@@ -180,6 +181,20 @@ export async function currentUser(): Promise<{ uid: string } | null> {
 	return a.currentUser ? { uid: a.currentUser.uid } : null;
 }
 
+/** Starts the server session of whoever just signed in. False when the server refused. */
+export async function startSession(idToken: string): Promise<boolean> {
+	const res = await fetch('/api/session', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ idToken }),
+	});
+	// Another account may have been signed in until now.
+	forgetScreens();
+	tellOtherTabs();
+
+	return res.ok;
+}
+
 /** Sign out of both the client Auth SDK and the server session cookie. */
 export async function signOutEverywhere(): Promise<void> {
 	await forgetDevice(async () => {
@@ -192,5 +207,6 @@ export async function signOutEverywhere(): Promise<void> {
 		});
 	});
 	forgetScreens();
+	tellOtherTabs();
 	await clearBadge();
 }

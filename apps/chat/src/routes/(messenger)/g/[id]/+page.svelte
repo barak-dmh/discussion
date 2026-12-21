@@ -116,20 +116,28 @@
 	}
 
 	let seenWaiting = false;
+	/** Something on this screen was not reported as seen yet. */
+	let unreported = false;
 
 	/**
 	 * Tell the server I have seen the group up to now (clears the badge, moves my
 	 * read time). Behind another window nothing is read yet: wait for the focus.
 	 */
 	function postSeen() {
+		// The fresh data must come first: it says where I stopped reading, and
+		// this moves that. The effect below calls again once it is here.
+		if (!fresh) return;
 		seenWaiting = !document.hasFocus();
-		if (seenWaiting) return;
-		const id = groupId;
+		if (!seenWaiting) sendSeen(groupId);
+	}
+
+	function sendSeen(id: string) {
+		unreported = false;
 		updateScreen('chats', (list) => ({
 			...list,
 			chats: list.chats.map((row) => (row.group.statementId === id ? { ...row, unread: 0 } : row)),
 		}));
-		fetch('?/seen', {
+		fetch(`/g/${id}?/seen`, {
 			method: 'POST',
 			body: new FormData(),
 			headers: { 'x-sveltekit-action': 'true' },
@@ -146,6 +154,7 @@
 
 	let seenTimer: ReturnType<typeof setTimeout> | undefined;
 	function reportSeen() {
+		unreported = true;
 		clearTimeout(seenTimer);
 		seenTimer = setTimeout(postSeen, SEEN_DEBOUNCE_MS);
 	}
@@ -156,6 +165,7 @@
 	const accessScope = $derived(data.group.accessScope);
 	const readable = $derived(data.canRead);
 	const member = $derived(isMember);
+	const fresh = $derived(!data.fromMemory);
 
 	$effect(() => {
 		live = null;
@@ -166,11 +176,14 @@
 		reactionsShownId = null;
 		scrollToFirstUnread();
 		if (!readable) return;
+		const id = groupId;
+		const mayReport = member;
+		unreported = mayReport;
 		let first = true;
-		const stop = subscribeToGroupMessages({ statementId: groupId, accessScope }, (next) => {
+		const stop = subscribeToGroupMessages({ statementId: id, accessScope }, (next) => {
 			const stick = first || isNearBottom();
 			live = next;
-			updateScreen(`g/${groupId}`, (group) => ({ ...group, messages: next }));
+			updateScreen(`g/${id}`, (group) => ({ ...group, messages: next }));
 			forgetConfirmedPicks(next);
 			if (stick && !first) scrollToEnd(true);
 			if (!first) reportSeen();
@@ -179,19 +192,18 @@
 
 		// The server may count a message some time after it arrived. What was marked
 		// seen before that is one short, so mark it again when the count changes.
-		const stopCount = member ? watchGroups([groupId], reportSeen) : undefined;
+		const stopCount = mayReport ? watchGroups([id], reportSeen) : undefined;
 
 		return () => {
 			stop();
 			stopCount?.();
 			seenWaiting = false;
 			clearTimeout(seenTimer);
+			// I left before the refresh or the timer: what was on screen is still seen.
+			if (mayReport && unreported && document.hasFocus()) sendSeen(id);
 		};
 	});
 
-	// Only once the fresh data is here: it says where I stopped reading, and
-	// marking the group seen moves that.
-	const fresh = $derived(!data.fromMemory);
 	$effect(() => {
 		void groupId;
 		if (!readable || !member || !fresh) return;

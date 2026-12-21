@@ -71,7 +71,7 @@
 
 	function onKey(e: KeyboardEvent) {
 		const step = e.shiftKey ? 0.2 : 0.05;
-		let next = v;
+		let next: number;
 		if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = v - step;
 		else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = v + step;
 		else if (e.key === 'Home') next = -1;

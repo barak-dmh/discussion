@@ -7,8 +7,7 @@
  * (`/firebase-messaging-sw.js?apiKey=...&projectId=...&...`), which we parse
  * from `self.location.search`. The config values are public by design.
  */
-/* eslint-env serviceworker */
-/* global firebase, importScripts */
+/* global firebase */
 
 const BADGE_RECHECK_MS = 3000;
 

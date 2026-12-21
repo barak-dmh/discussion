@@ -102,7 +102,7 @@ export function initLang(serverLang?: string): void {
 	if (typeof window === 'undefined') return;
 
 	const fromUrl = new URL(window.location.href).searchParams.get('lang');
-	let fromStorage: string | null = null;
+	let fromStorage: string | null;
 	try {
 		fromStorage = window.localStorage.getItem(STORAGE_KEY);
 	} catch {

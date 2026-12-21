@@ -15,9 +15,18 @@
     "start": "node scripts/start.mjs",
     "dev:emulators": "npm run dev:emulators --workspace apps/chat",
     "test": "npm test --workspace apps/chat",
+    "lint": "eslint .",
     "check": "npm run check --workspace apps/chat",
     "build": "npm run build --workspace apps/chat",
     "build:site": "npm run build:test-site --workspace apps/chat && node scripts/prepare-site.mjs",
     "deploy:site": "npm test && npm run build:site && npm --prefix site install && firebase deploy --project freedi-test --only functions:chat-site,hosting"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.76.0"
   }
 }

@@ -142,3 +142,67 @@ h3 {
 ::-webkit-scrollbar-thumb:hover {
 	background: var(--accent);
 }
+
+// Moving between screens (`ScreenKeeper.svelte` sets `data-motion`).
+.messenger {
+	view-transition-name: screen;
+}
+:root {
+	--slide: 1;
+
+	&[dir='rtl'] {
+		--slide: -1;
+	}
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+}
+::view-transition-group(screen) {
+	overflow: clip; // On a wide window the screen moves inside its own column.
+	animation: none;
+}
+::view-transition-old(screen),
+::view-transition-new(screen) {
+	animation-duration: 260ms;
+	animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+	mix-blend-mode: normal;
+}
+:root[data-motion='fade'] {
+	&::view-transition-old(screen),
+	&::view-transition-new(screen) {
+		animation-duration: 120ms;
+	}
+}
+:root[data-motion='forward'] {
+	&::view-transition-old(screen) {
+		animation-name: screen-under;
+	}
+	&::view-transition-new(screen) {
+		animation-name: screen-over;
+	}
+}
+:root[data-motion='back'] {
+	&::view-transition-old(screen) {
+		z-index: 1;
+		animation-name: screen-over;
+		animation-direction: reverse;
+		animation-timing-function: cubic-bezier(0.8, 0, 0.8, 0.2);
+	}
+	&::view-transition-new(screen) {
+		animation-name: screen-under;
+		animation-direction: reverse;
+		animation-timing-function: cubic-bezier(0.8, 0, 0.8, 0.2);
+	}
+}
+@keyframes screen-over {
+	from {
+		transform: translateX(calc(100% * var(--slide)));
+	}
+}
+@keyframes screen-under {
+	to {
+		transform: translateX(calc(-25% * var(--slide)));
+		filter: brightness(0.85);
+	}
+}

@@ -17,6 +17,7 @@ import type { Auth } from 'firebase/auth';
 import type { Functions } from 'firebase/functions';
 import { clearBadge } from './badge';
 import { forgetDevice } from './push';
+import { forgetScreens } from './screens';
 
 /** Cloud Functions region for callables (matches functionConfig.region). */
 export const FUNCTIONS_REGION = 'me-west1';
@@ -190,5 +191,6 @@ export async function signOutEverywhere(): Promise<void> {
 			/* ignore */
 		});
 	});
+	forgetScreens();
 	await clearBadge();
 }

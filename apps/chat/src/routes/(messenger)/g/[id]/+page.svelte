@@ -5,6 +5,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { lang, t, tp } from '$lib/i18n';
 	import { refreshBadge } from '$lib/badge';
+	import { updateScreen } from '$lib/screens';
 	import { dayChip } from '$lib/groups/dates';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
@@ -60,8 +61,10 @@
 	const pendingIds = $derived(new Set(pending.map((p) => p.statementId)));
 	// Newest message that was there when the page loaded: later ones arrive while I watch.
 	const loadedUpTo = $derived(data.messages[data.messages.length - 1]?.createdAt ?? 0);
-	const rows = $derived(layoutConversation(messages, data.uid, data.myLastRead, loadedUpTo));
-	const unread = $derived(countUnread(messages, data.uid, data.myLastRead, loadedUpTo));
+	// A remembered group knows only my visit before last: wait for the fresh one.
+	const myLastRead = $derived(data.fromMemory ? 0 : data.myLastRead);
+	const rows = $derived(layoutConversation(messages, data.uid, myLastRead, loadedUpTo));
+	const unread = $derived(countUnread(messages, data.uid, myLastRead, loadedUpTo));
 	const readUpTo = $derived(Math.max(data.readByAllUpTo ?? 0, polledReadUpTo ?? 0) || null);
 	// My newest confirmed message that nobody has finished reading yet.
 	const awaitingRead = $derived.by(() => {
@@ -121,6 +124,11 @@
 	function postSeen() {
 		seenWaiting = !document.hasFocus();
 		if (seenWaiting) return;
+		const id = groupId;
+		updateScreen('chats', (list) => ({
+			...list,
+			chats: list.chats.map((row) => (row.group.statementId === id ? { ...row, unread: 0 } : row)),
+		}));
 		fetch('?/seen', {
 			method: 'POST',
 			body: new FormData(),
@@ -158,12 +166,11 @@
 		reactionsShownId = null;
 		scrollToFirstUnread();
 		if (!readable) return;
-		if (member) postSeen();
-
 		let first = true;
 		const stop = subscribeToGroupMessages({ statementId: groupId, accessScope }, (next) => {
 			const stick = first || isNearBottom();
 			live = next;
+			updateScreen(`g/${groupId}`, (group) => ({ ...group, messages: next }));
 			forgetConfirmedPicks(next);
 			if (stick && !first) scrollToEnd(true);
 			if (!first) reportSeen();
@@ -180,6 +187,16 @@
 			seenWaiting = false;
 			clearTimeout(seenTimer);
 		};
+	});
+
+	// Only once the fresh data is here: it says where I stopped reading, and
+	// marking the group seen moves that.
+	const fresh = $derived(!data.fromMemory);
+	$effect(() => {
+		void groupId;
+		if (!readable || !member || !fresh) return;
+		if (untrack(() => atBottom)) scrollToFirstUnread();
+		untrack(postSeen);
 	});
 
 	// Others reading my message changes no message, so the live listener cannot

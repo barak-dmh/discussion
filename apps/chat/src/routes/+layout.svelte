@@ -6,6 +6,7 @@
 	import NotificationListener from '$lib/components/notifications/NotificationListener.svelte';
 	import ToastOverlay from '$lib/components/notifications/ToastOverlay.svelte';
 	import { initInstallCapture } from '$lib/installPrompt';
+	import ScreenKeeper from '$lib/components/ScreenKeeper.svelte';
 	import { finishForgetting } from '$lib/push';
 
 	let { children, data } = $props();
@@ -21,6 +22,7 @@
 	});
 </script>
 
+<ScreenKeeper signedIn={Boolean(data.user)} />
 {#if data.user}
 	{#key data.user.uid}<NotificationListener uid={data.user.uid} />{/key}
 {/if}

@@ -8,9 +8,8 @@
 	import { goto } from '$app/navigation';
 	import { t } from '$lib/i18n';
 	import { notifications, unreadCount } from '$lib/stores/notifications';
-	import { markAllNotificationsRead, markNotificationsRead } from '$lib/notifications';
-	import { enablePush, getPermission, getPushSupport, onForegroundMessage } from '$lib/push';
-	import { pushToast } from '$lib/stores/notifications';
+	import { listenForPush, markAllNotificationsRead, markNotificationsRead } from '$lib/notifications';
+	import { enablePush, getPermission, getPushSupport } from '$lib/push';
 	import type { NotificationType } from '@freedi/shared-types';
 	import NotificationCard from './NotificationCard.svelte';
 	import PermissionPrimer from './PermissionPrimer.svelte';
@@ -53,13 +52,7 @@
 		const result = await enablePush();
 		if (result.ok) {
 			pushState = 'granted';
-			void onForegroundMessage((payload) => {
-				pushToast({
-					title: payload.notification?.title ?? $t('New activity'),
-					body: payload.notification?.body ?? '',
-					targetPath: payload.data?.url,
-				});
-			});
+			void listenForPush($t('New activity'));
 		} else if (result.reason === 'permission-denied') {
 			pushState = 'denied';
 		} else if (result.reason === 'ios-needs-install') {

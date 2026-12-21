@@ -10,6 +10,7 @@
  */
 import type { FirebaseApp } from 'firebase/app';
 import type { Messaging, MessagePayload } from 'firebase/messaging';
+import type { Toast } from './stores/notifications';
 
 /** Public Firebase config (same values as firebaseClient, mirrored for the SW query string). */
 const firebaseConfig = {
@@ -21,8 +22,8 @@ const firebaseConfig = {
 	appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const vapidKey: string | undefined = import.meta.env.VITE_FIREBASE_VAPID_KEY;
-const INVALID_VAPID_KEYS = new Set(['', 'undefined', 'null', 'your-vapid-key']);
+/** Optional: without one, Firebase uses its own default key. */
+const vapidKey: string | undefined = import.meta.env.VITE_FIREBASE_VAPID_KEY || undefined;
 
 const SW_URL = '/firebase-messaging-sw.js';
 const FCM_SW_SCOPE = '/firebase-cloud-messaging-push-scope';
@@ -83,9 +84,25 @@ async function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
 	const registration = await navigator.serviceWorker.register(`${SW_URL}?${query}`, {
 		scope: FCM_SW_SCOPE,
 	});
-	await navigator.serviceWorker.ready;
+	await untilActive(registration);
 
 	return registration;
+}
+
+/**
+ * `navigator.serviceWorker.ready` waits for a worker that controls this page.
+ * The push worker's scope covers no page, so that would wait forever.
+ */
+function untilActive(registration: ServiceWorkerRegistration): Promise<void> {
+	const worker = registration.active ?? registration.waiting ?? registration.installing;
+	if (!worker || worker.state === 'activated') return Promise.resolve();
+
+	return new Promise((resolve, reject) => {
+		worker.addEventListener('statechange', () => {
+			if (worker.state === 'activated') resolve();
+			if (worker.state === 'redundant') reject(new Error('service-worker-failed'));
+		});
+	});
 }
 
 let messagingPromise: Promise<Messaging> | null = null;
@@ -109,7 +126,7 @@ async function getMessagingClient(): Promise<Messaging> {
 export type TokenResult = { ok: true; token: string } | { ok: false; reason: string };
 
 /**
- * Acquire an FCM token for this device: support + VAPID check, permission
+ * Acquire an FCM token for this device: support check, permission
  * prompt, SW registration, token mint. MUST be called from a user gesture so
  * the permission prompt isn't blocked. Does NOT persist anything — pass the
  * token to the server (`/api/push`).
@@ -117,10 +134,6 @@ export type TokenResult = { ok: true; token: string } | { ok: false; reason: str
 export async function ensurePushToken(): Promise<TokenResult> {
 	const support = getPushSupport();
 	if (!support.supported) return { ok: false, reason: support.reason };
-
-	if (!vapidKey || INVALID_VAPID_KEYS.has(vapidKey)) {
-		return { ok: false, reason: 'missing-vapid-key' };
-	}
 
 	const permission = await Notification.requestPermission();
 	if (permission !== 'granted') return { ok: false, reason: 'permission-denied' };
@@ -276,4 +289,13 @@ export async function onForegroundMessage(
 	} catch {
 		return () => {};
 	}
+}
+
+/** What a push says. Freedi-app fills `notification`; this app's own server fills `data`. */
+export function toastFrom(payload: MessagePayload, fallbackTitle: string): Omit<Toast, 'id'> {
+	return {
+		title: payload.notification?.title ?? payload.data?.title ?? fallbackTitle,
+		body: payload.notification?.body ?? payload.data?.body ?? '',
+		targetPath: payload.data?.url,
+	};
 }

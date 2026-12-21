@@ -15,6 +15,7 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Firestore } from 'firebase/firestore';
 import type { Auth } from 'firebase/auth';
 import type { Functions } from 'firebase/functions';
+import { clearBadge } from './badge';
 
 /** Cloud Functions region for callables (matches functionConfig.region). */
 export const FUNCTIONS_REGION = 'me-west1';
@@ -186,4 +187,5 @@ export async function signOutEverywhere(): Promise<void> {
 	await fetch('/api/session', { method: 'DELETE' }).catch(() => {
 		/* ignore */
 	});
+	await clearBadge();
 }

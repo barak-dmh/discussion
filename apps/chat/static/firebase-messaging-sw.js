@@ -10,6 +10,34 @@
 /* eslint-env serviceworker */
 /* global firebase, importScripts */
 
+const BADGE_RECHECK_MS = 3000;
+
+/** Same number as `src/lib/badge.ts`, for when the app is closed. */
+async function updateBadge() {
+	if (!('setAppBadge' in navigator)) return;
+	try {
+		const res = await fetch('/api/unread');
+		// 401: signed out, so no messages are waiting for anyone here.
+		if (!res.ok && res.status !== 401) return;
+		const unread = res.ok ? (await res.json()).unread : 0;
+		await (unread > 0 ? navigator.setAppBadge(unread) : navigator.clearAppBadge());
+	} catch {
+		// Offline: the next push or opening the app corrects the number.
+	}
+}
+
+// Runs for every push, whoever sent it and whether or not the app is open.
+self.addEventListener('push', (event) => {
+	event.waitUntil(
+		(async () => {
+			await updateBadge();
+			// On the shared projects the push can arrive just before the message is counted.
+			await new Promise((resolve) => setTimeout(resolve, BADGE_RECHECK_MS));
+			await updateBadge();
+		})(),
+	);
+});
+
 importScripts('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js');
 
@@ -30,14 +58,16 @@ if (firebaseConfig.projectId && firebaseConfig.messagingSenderId) {
 	messaging.onBackgroundMessage((payload) => {
 		const notification = payload.notification || {};
 		const data = payload.data || {};
-		const title = notification.title || 'WizCol-Chat';
+		const title = notification.title || data.title || 'WizCol-Chat';
 		const url = data.url || (data.statementId ? `/q/${data.statementId}` : '/');
 
 		const options = {
-			body: notification.body || '',
+			body: notification.body || data.body || '',
 			icon: '/icons/wizcol-chat-192.png',
 			badge: '/icons/wizcol-chat-48.png',
 			tag: data.tag || data.statementId || 'wizcol-chat',
+			// A newer message in the same group replaces the old notification; alert again.
+			renotify: Boolean(data.tag),
 			data: { ...data, url },
 			dir: data.dir || 'auto',
 		};

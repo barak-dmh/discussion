@@ -8,13 +8,16 @@
  * (admin SDK) to keep chat's "all writes server-side" invariant.
  */
 import { Collections, type NotificationType } from '@freedi/shared-types';
+import { refreshBadge } from './badge';
 import { firestoreAuthed } from './firebaseClient';
+import { onForegroundMessage, toastFrom } from './push';
 import {
 	removeNotifications,
 	setNotifications,
 	upsertNotifications,
 	markReadLocally,
 	markAllReadLocally,
+	pushToast,
 	unreadIds,
 } from './stores/notifications';
 
@@ -68,6 +71,18 @@ export function subscribeToNotifications(uid: string, seed?: NotificationType[])
 		cancelled = true;
 		if (unsub) unsub();
 	};
+}
+
+/**
+ * Pushes that arrive while the app is open: the system shows nothing, so show a
+ * toast, unless that conversation is already on screen. Returns an unsubscribe.
+ */
+export function listenForPush(fallbackTitle: string): Promise<() => void> {
+	return onForegroundMessage((payload) => {
+		void refreshBadge();
+		const toast = toastFrom(payload, fallbackTitle);
+		if (toast.targetPath !== window.location.pathname) pushToast(toast);
+	});
 }
 
 async function postNotifications(body: Record<string, unknown>): Promise<boolean> {

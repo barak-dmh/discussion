@@ -7,7 +7,7 @@
  * Reads are live and client-side; WRITES (mark read) go through `/api/notifications`
  * (admin SDK) to keep chat's "all writes server-side" invariant.
  */
-import { Collections, type NotificationType } from '@freedi/shared-types';
+import { Collections, type NotificationSettings, type NotificationType } from '@freedi/shared-types';
 import { refreshBadge } from './badge';
 import { firestoreAuthed } from './firebaseClient';
 import { onForegroundMessage, toastFrom } from './push';
@@ -75,14 +75,34 @@ export function subscribeToNotifications(uid: string, seed?: NotificationType[])
 
 /**
  * Pushes that arrive while the app is open: the system shows nothing, so show a
- * toast, unless that conversation is already on screen. Returns an unsubscribe.
+ * toast, unless that conversation is already on screen. Group messages get
+ * theirs from `NotificationListener.svelte`, with or without push.
+ * Returns an unsubscribe.
  */
 export function listenForPush(fallbackTitle: string): Promise<() => void> {
 	return onForegroundMessage((payload) => {
 		void refreshBadge();
 		const toast = toastFrom(payload, fallbackTitle);
+		if (toast.targetPath?.startsWith('/g/')) return;
 		if (toast.targetPath !== window.location.pathname) pushToast(toast);
 	});
+}
+
+/**
+ * Whether I want pop-ups inside the app. Quiet hours don't count: they are for
+ * a phone that lies aside, and here I am using the app. Asked every time, so a
+ * change made on any device holds at once. Without an answer: yes, the default.
+ */
+export async function inAppAllowed(): Promise<boolean> {
+	try {
+		const res = await fetch('/api/notifications/settings');
+		if (!res.ok) return true;
+		const { settings } = (await res.json()) as { settings: NotificationSettings };
+
+		return !settings.muted && settings.defaultChannels?.inApp !== false;
+	} catch {
+		return true;
+	}
 }
 
 async function postNotifications(body: Record<string, unknown>): Promise<boolean> {

@@ -4,9 +4,13 @@
  * documents is enough to keep all unread counters fresh.
  */
 import { Collections } from '@freedi/shared-types';
+import type { Statement } from '@freedi/shared-types';
 import { firestoreAuthed } from '$lib/firebaseClient';
 
-export function watchGroups(groupIds: string[], onChange: (groupId: string) => void): () => void {
+export function watchGroups(
+	groupIds: string[],
+	onChange: (groupId: string, group: Statement | undefined) => void,
+): () => void {
 	let stops: (() => void)[] = [];
 	let cancelled = false;
 
@@ -20,7 +24,7 @@ export function watchGroups(groupIds: string[], onChange: (groupId: string) => v
 			stops = groupIds.map((id) =>
 				onSnapshot(
 					doc(db, Collections.statements, id),
-					() => onChange(id),
+					(snap) => onChange(id, snap.data() as Statement | undefined),
 					(e) => console.error('[chat] unread listener failed:', e.message),
 				),
 			);

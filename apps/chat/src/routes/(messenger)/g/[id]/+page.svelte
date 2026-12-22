@@ -13,6 +13,7 @@
 	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
 	import JoinGroup from '$lib/components/groups/JoinGroup.svelte';
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
+	import UnreadBadge from '$lib/components/groups/UnreadBadge.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import Icon from '$lib/components/messenger/Icon.svelte';
@@ -39,6 +40,8 @@
 	let scrollEl: HTMLDivElement | undefined = $state();
 	let inputEl: HTMLTextAreaElement | undefined = $state();
 	let atBottom = $state(true);
+	// Scrolled up while messages arrive: the time of the last one before them.
+	let belowSince = $state<number | null>(null);
 	let highlighted = $state<string | null>(null);
 
 	// My reactions that the server has not confirmed yet, by message (null = removed).
@@ -57,6 +60,12 @@
 		const known = new Set(confirmed.map((m) => m.statementId));
 
 		return [...confirmed, ...pending.filter((p) => !known.has(p.statementId))];
+	});
+	const newBelow = $derived.by(() => {
+		const since = belowSince;
+		if (since === null) return [];
+
+		return messages.filter((m) => m.creatorId !== data.uid && m.createdAt > since);
 	});
 	const pendingIds = $derived(new Set(pending.map((p) => p.statementId)));
 	// Newest message that was there when the page loaded: later ones arrive while I watch.
@@ -108,11 +117,31 @@
 		await tick();
 		const divider = scrollEl?.querySelector('.conversation__unread');
 		if (divider) divider.scrollIntoView({ block: 'center' });
-		else scrollToEnd();
+		else await scrollToEnd();
+		following = isNearBottom();
 	}
+
+	// Whether new messages pull the view along. Only moving up stops that: while
+	// many arrive at once, the smooth scroll is still on its way down.
+	let following = true;
+	let lastTop = 0;
 
 	function onScroll() {
 		atBottom = isNearBottom();
+		const top = scrollEl?.scrollTop ?? 0;
+		if (atBottom) {
+			following = true;
+			belowSince = null;
+		} else if (top < lastTop) following = false;
+		lastTop = top;
+	}
+
+	/** Down to the first message I missed while scrolled up; from there, to the end. */
+	function goDown() {
+		const missed = newBelow[0];
+		belowSince = null;
+		if (missed) jumpTo(missed.statementId);
+		else scrollToEnd(true);
 	}
 
 	let seenWaiting = false;
@@ -169,6 +198,7 @@
 
 	$effect(() => {
 		live = null;
+		belowSince = null;
 		pending = [];
 		replyTo = null;
 		myPicks = {};
@@ -181,7 +211,8 @@
 		unreported = mayReport;
 		let first = true;
 		const stop = subscribeToGroupMessages({ statementId: id, accessScope }, (next) => {
-			const stick = first || isNearBottom();
+			const stick = first || following;
+			if (!stick && belowSince === null) belowSince = (live ?? data.messages).at(-1)?.createdAt ?? 0;
 			live = next;
 			updateScreen(`g/${id}`, (group) => ({ ...group, messages: next }));
 			forgetConfirmedPicks(next);
@@ -392,7 +423,16 @@
 	{/if}
 
 	{#if !atBottom}
-		<button class="conversation__to-end" onclick={() => scrollToEnd(true)} aria-label={$t('Go to latest messages')}>
+		<button
+			class="conversation__to-end"
+			onclick={goDown}
+			aria-label={newBelow.length === 0
+				? $t('Go to latest messages')
+				: newBelow.length === 1
+					? $t('1 unread message')
+					: $tp('{{count}} unread messages', { count: newBelow.length })}
+		>
+			<span class="conversation__to-end-count"><UnreadBadge count={newBelow.length} /></span>
 			<span class="conversation__to-end-icon"><Icon name="chevron" size={20} /></span>
 		</button>
 	{/if}
@@ -556,6 +596,10 @@
 		color: var(--text-muted);
 		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 		cursor: pointer;
+	}
+	.conversation__to-end-count {
+		position: absolute;
+		top: -0.7rem;
 	}
 	.conversation__to-end-icon {
 		display: grid;

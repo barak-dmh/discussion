@@ -1,11 +1,12 @@
 <!--
-  Renders transient foreground toasts (a push that arrived while the tab is
-  focused — FCM doesn't auto-display those). Auto-dismisses; clicking navigates
-  to the discussion. Mounted once in the layout.
+  Renders the pop-ups inside the app: new group messages, and pushes that arrive
+  while it is open (FCM doesn't auto-display those). Auto-dismisses; clicking
+  navigates to the discussion. Under the app bar, clear of the message box. Mounted once in the layout.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { t } from '$lib/i18n';
 	import { toasts, dismissToast, type Toast } from '$lib/stores/notifications';
 
 	const AUTO_DISMISS_MS = 6000;
@@ -43,15 +44,15 @@
 	{#each $toasts as toast (toast.id)}
 		<div class="toasts__item">
 			<button class="toasts__main" onclick={() => onClick(toast)}>
-				<span class="toasts__title">{toast.title}</span>
+				<span class="toasts__title" dir="auto">{toast.title}</span>
 				{#if toast.body}
-					<span class="toasts__body">{toast.body}</span>
+					<span class="toasts__body" dir="auto">{toast.body}</span>
 				{/if}
 			</button>
 			<button
 				class="toasts__close"
 				onclick={() => dismissToast(toast.id)}
-				aria-label="Dismiss"
+				aria-label={$t('Dismiss')}
 			>×</button>
 		</div>
 	{/each}
@@ -62,13 +63,14 @@
 
 	.toasts {
 		position: fixed;
-		inset-block-end: var(--space-md);
-		inset-inline-end: var(--space-md);
+		inset-block-start: calc(56px + var(--space-sm));
+		inset-inline: 0;
+		margin-inline: auto;
 		z-index: 80;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
-		max-width: min(360px, calc(100vw - 24px));
+		width: min(420px, calc(100vw - 24px));
 		pointer-events: none;
 
 		&__item {
@@ -87,6 +89,7 @@
 
 		&__main {
 			flex: 1;
+			min-width: 0;
 			display: flex;
 			flex-direction: column;
 			gap: 2px;
@@ -130,7 +133,7 @@
 	@keyframes toast-in {
 		from {
 			opacity: 0;
-			transform: translateY(8px);
+			transform: translateY(-8px);
 		}
 		to {
 			opacity: 1;

@@ -10,7 +10,6 @@
  */
 import type { FirebaseApp } from 'firebase/app';
 import type { Messaging, MessagePayload } from 'firebase/messaging';
-import type { Toast } from './stores/notifications';
 
 /** Public Firebase config (same values as firebaseClient, mirrored for the SW query string). */
 const firebaseConfig = {
@@ -403,13 +402,4 @@ export async function onForegroundMessage(
 	} catch {
 		return () => {};
 	}
-}
-
-/** What a push says. Freedi-app fills `notification`; this app's own server fills `data`. */
-export function toastFrom(payload: MessagePayload, fallbackTitle: string): Omit<Toast, 'id'> {
-	return {
-		title: payload.notification?.title ?? payload.data?.title ?? fallbackTitle,
-		body: payload.notification?.body ?? payload.data?.body ?? '',
-		targetPath: payload.data?.url,
-	};
 }

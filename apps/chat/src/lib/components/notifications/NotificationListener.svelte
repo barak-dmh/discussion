@@ -14,7 +14,7 @@
 	import { messageNews } from '$lib/groups/newMessages';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import { inAppAllowed, listenForPush, subscribeToNotifications } from '$lib/notifications';
-	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
+	import { getPermission, getSubscriptionState, isStandalone, registerQuietly } from '$lib/push';
 	import { dismissToastsFor, pushToast } from '$lib/stores/notifications';
 	import type { NotificationType, SimpleStatement, Statement } from '@freedi/shared-types';
 
@@ -53,6 +53,25 @@
 			body: sender ? `${sender}: ${message.statement}` : message.statement,
 			targetPath,
 		});
+	}
+
+	/** A toast for a new notice, e.g. an answer to a question I follow. */
+	async function announceNotice(notice: NotificationType) {
+		const { parentId, creatorName, text } = notice;
+		// The shared projects also write a notice for every group message: that one has its toast.
+		const seen = () => gone || watched.split(',').includes(parentId) || page.url.pathname.endsWith(`/${parentId}`);
+		if (seen() || !(await inAppAllowed())) return;
+		// Followed for a daily or weekly summary: it waits in the notification center.
+		if (['daily', 'weekly', 'muted'].includes(await getSubscriptionState(parentId)) || seen()) return;
+		pushToast({
+			title: notice.parentStatement ?? $t('New activity'),
+			body: creatorName ? `${creatorName}: ${text}` : text,
+			targetPath: notice.targetPath ?? `/q/${parentId}`,
+		});
+	}
+
+	function onNotice(notice: NotificationType) {
+		announcing = announcing.then(() => announceNotice(notice));
 	}
 
 	function onGroupChange(groupId: string, group: Statement | undefined) {
@@ -94,13 +113,13 @@
 	}
 
 	onMount(() => {
-		const stopList = subscribeToNotifications(uid, seed);
+		const stopList = subscribeToNotifications(uid, seed, onNotice);
 
-		// If push was already granted in a previous session, surface foreground
-		// messages as toasts even before the user opens the center.
+		// If push was already granted in a previous session, refresh the
+		// counters on every push even before the user opens the center.
 		let stopFg: (() => void) | undefined;
 		if (getPermission() === 'granted') {
-			void listenForPush($t('New activity')).then((fn) => (stopFg = fn));
+			void listenForPush().then((fn) => (stopFg = fn));
 			void registerQuietly();
 		}
 

@@ -13,7 +13,7 @@ export const notifications = writable<NotificationType[]>([]);
 /** Unread count drives the bell badge. */
 export const unreadCount = derived(notifications, ($n) => $n.filter((x) => !x.read).length);
 
-/** Pop-ups inside the app: a new group message, or a push that arrived while the app is open. */
+/** Pop-ups inside the app: a new group message, or a new notice. */
 export interface Toast {
 	id: string;
 	title: string;

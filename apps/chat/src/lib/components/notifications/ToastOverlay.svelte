@@ -1,6 +1,6 @@
 <!--
-  Renders the pop-ups inside the app: new group messages, and pushes that arrive
-  while it is open (FCM doesn't auto-display those). Auto-dismisses; clicking
+  Renders the pop-ups inside the app: new group messages and new notices.
+  Auto-dismisses; clicking
   navigates to the discussion. Under the app bar, clear of the message box. Mounted once in the layout.
 -->
 <script lang="ts">

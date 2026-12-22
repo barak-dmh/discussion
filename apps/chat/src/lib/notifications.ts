@@ -7,17 +7,16 @@
  * Reads are live and client-side; WRITES (mark read) go through `/api/notifications`
  * (admin SDK) to keep chat's "all writes server-side" invariant.
  */
-import { Collections, type NotificationSettings, type NotificationType } from '@freedi/shared-types';
+import { Collections, SourceApp, type NotificationSettings, type NotificationType } from '@freedi/shared-types';
 import { refreshBadge } from './badge';
 import { firestoreAuthed } from './firebaseClient';
-import { onForegroundMessage, toastFrom } from './push';
+import { onForegroundMessage } from './push';
 import {
 	removeNotifications,
 	setNotifications,
 	upsertNotifications,
 	markReadLocally,
 	markAllReadLocally,
-	pushToast,
 	unreadIds,
 } from './stores/notifications';
 
@@ -27,9 +26,14 @@ const LIMIT = 50;
 /**
  * Start listening to the signed-in user's notifications. Optionally seed the
  * store first (SSR first paint) so the bell badge is correct before the snapshot
- * resolves. Returns an unsubscribe.
+ * resolves. `onNew` gets each notice of this app that arrives from now on.
+ * Returns an unsubscribe.
  */
-export function subscribeToNotifications(uid: string, seed?: NotificationType[]): () => void {
+export function subscribeToNotifications(
+	uid: string,
+	seed?: NotificationType[],
+	onNew?: (notice: NotificationType) => void,
+): () => void {
 	if (seed && seed.length) setNotifications(seed);
 
 	let unsub: (() => void) | null = null;
@@ -48,6 +52,8 @@ export function subscribeToNotifications(uid: string, seed?: NotificationType[])
 				limit(LIMIT),
 			);
 
+			// What was there already is not new, nor is an older one that moves up into the list.
+			let newest: number | null = null;
 			const stop = onSnapshot(q, (snap) => {
 				const changed: NotificationType[] = [];
 				const removed: string[] = [];
@@ -58,6 +64,12 @@ export function subscribeToNotifications(uid: string, seed?: NotificationType[])
 				}
 				upsertNotifications(changed);
 				removeNotifications(removed);
+				const before = newest;
+				newest = changed.reduce((latest, n) => Math.max(latest, n.createdAt), before ?? 0);
+				if (before === null) return;
+				for (const n of changed.reverse()) {
+					if (n.createdAt > before && !n.read && n.sourceApp === SourceApp.CHAT) onNew?.(n);
+				}
 			});
 
 			if (cancelled) stop();
@@ -74,18 +86,12 @@ export function subscribeToNotifications(uid: string, seed?: NotificationType[])
 }
 
 /**
- * Pushes that arrive while the app is open: the system shows nothing, so show a
- * toast, unless that conversation is already on screen. Group messages get
- * theirs from `NotificationListener.svelte`, with or without push.
- * Returns an unsubscribe.
+ * Pushes that arrive while the app is open: the system shows nothing. The toast
+ * comes from the live data (`NotificationListener.svelte`), with or without
+ * push, so only the counters are refreshed here. Returns an unsubscribe.
  */
-export function listenForPush(fallbackTitle: string): Promise<() => void> {
-	return onForegroundMessage((payload) => {
-		void refreshBadge();
-		const toast = toastFrom(payload, fallbackTitle);
-		if (toast.targetPath?.startsWith('/g/')) return;
-		if (toast.targetPath !== window.location.pathname) pushToast(toast);
-	});
+export function listenForPush(): Promise<() => void> {
+	return onForegroundMessage(() => void refreshBadge());
 }
 
 /**

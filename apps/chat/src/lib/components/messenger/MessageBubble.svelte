@@ -20,6 +20,7 @@
 		onShowReactions,
 		onReply,
 		onQuoteClick,
+		branchHref,
 	}: {
 		message: Statement;
 		mine: boolean;
@@ -35,6 +36,8 @@
 		onShowReactions?: (message: Statement) => void;
 		onReply?: (message: Statement) => void;
 		onQuoteClick?: (statementId: string) => void;
+		/** Opens the replies to this message. Missing when I may not reply there. */
+		branchHref?: string;
 	} = $props();
 
 	const SWIPE_TRIGGER_PX = 56;
@@ -181,6 +184,11 @@
 		<button type="button" class="msg__reply" onclick={() => onReply(message)} aria-label={$t('Reply')} title={$t('Reply')}>
 			<Icon name="reply" size={18} flipInRtl />
 		</button>
+	{/if}
+	{#if branchHref}
+		<a class="msg__reply" href={branchHref} aria-label={$t('Reply in branch')} title={$t('Reply in branch')}>
+			<Icon name="branch" size={18} flipInRtl />
+		</a>
 	{/if}
 </div>
 

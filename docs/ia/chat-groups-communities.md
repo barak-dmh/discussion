@@ -126,3 +126,14 @@ The groups screens follow the layout people know from messaging apps, with the a
 - **Sent / Read** ticks on one's own messages. No new field: a message is "Read" when every other member's `lastReadTimestamp` is at or past it (`readByAllUpTo`).
 - **Seen** is reported by the client (`?/seen` action) once the conversation is open, not by `load`, because link preloading runs `load` on hover.
 - Text added for these screens that `@freedi/shared-i18n` does not have yet lives in `apps/chat/src/lib/i18n-local/` and is merged over the shared dictionary. Move it to the shared package when the split publishes it.
+
+## 10. Reply branches (2026-12-22)
+
+A reply can go into a branch of its message, so a side talk does not fill the group's chat.
+
+- Screen: `/g/[id]/b/[message]`, the message on top and its replies below. In the group, only an "N replies" link shows under the message. One level: no branch inside a branch.
+- Stored as an ordinary message with `parentId: <messageId>`. Who may read, reply and react is the same as in the group.
+- **`parents` holds only the message, not the group.** Freedi's functions add one unread message at every id in `parents`, and a branch reply must not make the whole group unread. So a query on `parents` of the group does not find branch replies; go through `parentId`.
+- The number of replies is the message's own `descendantMessageCount`.
+- Notices go to whoever wrote the message or replied to it. On the shared projects Freedi's functions do this already; on a developer's own project, `branchNotices.ts` does. Leaving the group ends them.
+- Freedi's notices and pushes link to `/q/<id>` and `/statement/<id>`; both lead to the right group or branch.

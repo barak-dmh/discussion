@@ -22,7 +22,7 @@ function chunks<T>(list: T[], size: number): T[][] {
 }
 
 /** The saved notification settings of these people; missing when never saved. */
-async function settingsOf(uids: string[]): Promise<Map<string, NotificationSettings>> {
+export async function settingsOf(uids: string[]): Promise<Map<string, NotificationSettings>> {
 	if (uids.length === 0) return new Map();
 	const refs = uids.map((uid) => adminDb.collection(Collections.notificationSettings).doc(uid));
 	const snaps = await adminDb.getAll(...refs);
@@ -32,21 +32,28 @@ async function settingsOf(uids: string[]): Promise<Map<string, NotificationSetti
 	);
 }
 
-export async function pushGroupMessage(message: Statement): Promise<void> {
-	const groupId = message.parentId;
-	const tokensOf = adminDb.collection(Collections.pushNotifications);
+/** The other active members of a group, except whoever wrote the message. */
+export async function othersIn(groupId: string, writerId: string): Promise<StatementSubscription[]> {
 	const subscriptions = await adminDb
 		.collection(Collections.statementsSubscribe)
 		.where('statementId', '==', groupId)
-		.where('getPushNotification', '==', true)
 		.get();
-	const members = subscriptions.docs
+
+	return subscriptions.docs
 		.map((d) => d.data() as StatementSubscription)
-		.filter((sub) => isActiveRole(sub.role) && sub.userId !== message.creatorId);
-	const settings = await settingsOf(members.map((sub) => sub.userId));
+		.filter((sub) => isActiveRole(sub.role) && sub.userId !== writerId);
+}
+
+/** Sends a push to the devices of those who want one now. */
+export async function pushTo(
+	members: StatementSubscription[],
+	settings: Map<string, NotificationSettings>,
+	data: { title: string; body: string; url: string; tag: string },
+): Promise<void> {
+	const tokensOf = adminDb.collection(Collections.pushNotifications);
 	const now = Date.now();
 	const uids = members
-		.filter((sub) => pushAllowed(settings.get(sub.userId), sub, now))
+		.filter((sub) => sub.getPushNotification && pushAllowed(settings.get(sub.userId), sub, now))
 		.map((sub) => sub.userId);
 	if (uids.length === 0) return;
 	const found = await Promise.all(
@@ -55,14 +62,7 @@ export async function pushGroupMessage(message: Statement): Promise<void> {
 	const tokens = found.flatMap((snap) => snap.docs.map((d) => d.id));
 	if (tokens.length === 0) return;
 
-	const group = (await adminDb.collection(Collections.statements).doc(groupId).get()).data();
 	// Data only: with a `notification` part the browser would show it a second time.
-	const data = {
-		title: String(group?.statement ?? 'WizCol-Chat'),
-		body: `${message.creator?.displayName ?? ''}: ${message.statement}`.slice(0, MAX_BODY_LENGTH),
-		url: `/g/${groupId}`,
-		tag: groupId,
-	};
 	for (const batch of chunks(tokens, MAX_TOKENS_PER_SEND)) {
 		const { responses } = await getMessaging().sendEachForMulticast({
 			tokens: batch,
@@ -72,4 +72,20 @@ export async function pushGroupMessage(message: Statement): Promise<void> {
 		const dead = batch.filter((_, i) => responses[i].error?.code === DEAD_TOKEN);
 		await Promise.all(dead.map((token) => tokensOf.doc(token).delete()));
 	}
+}
+
+export const pushBody = (message: Statement): string =>
+	`${message.creator?.displayName ?? ''}: ${message.statement}`.slice(0, MAX_BODY_LENGTH);
+
+export async function pushGroupMessage(message: Statement): Promise<void> {
+	const groupId = message.parentId;
+	const members = await othersIn(groupId, message.creatorId);
+	if (members.length === 0) return;
+	const group = (await adminDb.collection(Collections.statements).doc(groupId).get()).data();
+	await pushTo(members, await settingsOf(members.map((sub) => sub.userId)), {
+		title: String(group?.statement ?? 'WizCol-Chat'),
+		body: pushBody(message),
+		url: `/g/${groupId}`,
+		tag: groupId,
+	});
 }

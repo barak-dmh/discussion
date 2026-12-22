@@ -73,5 +73,10 @@
   "More emojis": "Más emojis",
   "Tap to remove": "Toca para quitar",
   "Reactions: {{count}}": "Reacciones: {{count}}",
-  "Your reaction was not saved. Try again.": "Tu reacción no se guardó. Inténtalo de nuevo."
+  "Your reaction was not saved. Try again.": "Tu reacción no se guardó. Inténtalo de nuevo.",
+  "Reply in branch": "Responder en una rama",
+  "1 reply": "1 respuesta",
+  "{{count}} replies": "{{count}} respuestas",
+  "Replies to the message": "Respuestas al mensaje",
+  "No replies yet. Write the first one.": "Aún no hay respuestas. Escribe la primera."
 }

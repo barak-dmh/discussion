@@ -73,5 +73,10 @@
   "More emojis": "עוד אימוג׳ים",
   "Tap to remove": "הקישו להסרה",
   "Reactions: {{count}}": "תגובות: {{count}}",
-  "Your reaction was not saved. Try again.": "התגובה לא נשמרה. נסו שוב."
+  "Your reaction was not saved. Try again.": "התגובה לא נשמרה. נסו שוב.",
+  "Reply in branch": "תגובה בענף",
+  "1 reply": "תגובה אחת",
+  "{{count}} replies": "{{count}} תגובות",
+  "Replies to the message": "תגובות להודעה",
+  "No replies yet. Write the first one.": "אין עדיין תגובות. אפשר לכתוב את הראשונה."
 }

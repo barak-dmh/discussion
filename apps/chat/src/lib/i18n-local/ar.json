@@ -73,5 +73,10 @@
   "More emojis": "المزيد من الرموز",
   "Tap to remove": "اضغط للإزالة",
   "Reactions: {{count}}": "التفاعلات: {{count}}",
-  "Your reaction was not saved. Try again.": "لم يتم حفظ تفاعلك. حاول مرة أخرى."
+  "Your reaction was not saved. Try again.": "لم يتم حفظ تفاعلك. حاول مرة أخرى.",
+  "Reply in branch": "الرد في فرع",
+  "1 reply": "رد واحد",
+  "{{count}} replies": "{{count}} ردود",
+  "Replies to the message": "الردود على الرسالة",
+  "No replies yet. Write the first one.": "لا توجد ردود بعد. اكتب الأول."
 }

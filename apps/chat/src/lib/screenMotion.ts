@@ -4,7 +4,7 @@ export type Motion = 'forward' | 'back' | 'fade';
 /** How deep a screen is. Anything not listed is one step below the tabs. */
 const DEPTHS: [RegExp, number][] = [
 	[/^\/(chats|communities|questions|signin)?$/, 0],
-	[/^\/g\/[^/]+\/info$/, 3],
+	[/^\/g\/[^/]+\/(info|b\/[^/]+)$/, 3],
 	[/^\/u\//, 4],
 	[/^\/(g|q)\//, 2],
 	[/^\/c\/[^/]+\/new-group$/, 2],

@@ -8,6 +8,7 @@
  *   - Group         = `statements` doc, `statementType: group`, `parentId: <communityId>`.
  *   - Announcements = the Group whose id is `announcementsIdOf(communityId)`.
  *   - Message       = `statements` doc, `statementType: statement`, `parentId: <groupId>`.
+ *   - Branch reply  = the same as a message, but `parentId: <messageId>`. One level only.
  *   - Member        = `statementsSubscribe/{uid}--{statementId}` with a `Role`.
  */
 import { Access, OPEN_ACCESS_SCOPE, Role, StatementType } from '@freedi/shared-types';
@@ -43,6 +44,20 @@ export function isGroup(s: Pick<Statement, 'statementType' | 'parentId'>): boole
 
 export function isMessage(s: Pick<Statement, 'statementType' | 'hide'>): boolean {
 	return s.statementType === StatementType.statement && !s.hide;
+}
+
+/** The screen with the replies to one message. */
+export function branchPath(groupId: string, messageId: string): string {
+	return `/g/${groupId}/b/${messageId}`;
+}
+
+/**
+ * The `parents` of a branch reply: only the message. Freedi's functions count a
+ * message as unread at every id listed here, and a side talk must not make the
+ * whole group unread. The way up is still there, through `parentId`.
+ */
+export function branchParents(message: Pick<Statement, 'statementId'>): string[] {
+	return [message.statementId];
 }
 
 /**

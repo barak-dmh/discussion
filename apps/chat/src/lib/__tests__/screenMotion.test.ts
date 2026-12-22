@@ -7,6 +7,8 @@ describe('motionBetween', () => {
 		['/g/a', '/g/a/info', 'forward'],
 		['/g/a/info', '/g/a', 'back'],
 		['/g/a', '/chats', 'back'],
+		['/g/a', '/g/a/b/m', 'forward'],
+		['/g/a/b/m', '/g/a', 'back'],
 		['/communities', '/c/a', 'forward'],
 		['/c/a', '/g/b', 'forward'],
 		['/c/a', '/c/a/new-group', 'forward'],

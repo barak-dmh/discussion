@@ -73,5 +73,10 @@
   "More emojis": "Weitere Emojis",
   "Tap to remove": "Zum Entfernen tippen",
   "Reactions: {{count}}": "Reaktionen: {{count}}",
-  "Your reaction was not saved. Try again.": "Deine Reaktion wurde nicht gespeichert. Versuche es erneut."
+  "Your reaction was not saved. Try again.": "Deine Reaktion wurde nicht gespeichert. Versuche es erneut.",
+  "Reply in branch": "Im Zweig antworten",
+  "1 reply": "1 Antwort",
+  "{{count}} replies": "{{count}} Antworten",
+  "Replies to the message": "Antworten auf die Nachricht",
+  "No replies yet. Write the first one.": "Noch keine Antworten. Schreib die erste."
 }

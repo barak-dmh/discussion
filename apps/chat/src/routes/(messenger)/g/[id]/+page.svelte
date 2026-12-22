@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import type { Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
@@ -18,9 +19,11 @@
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import Icon from '$lib/components/messenger/Icon.svelte';
 	import MessageBubble from '$lib/components/messenger/MessageBubble.svelte';
-	import ReactionList from '$lib/components/messenger/ReactionList.svelte';
-	import ReactionPicker from '$lib/components/messenger/ReactionPicker.svelte';
-	import { reactionsOf, withReaction, type Reactions } from '$lib/groups/reactions';
+	import BranchLink from '$lib/components/messenger/BranchLink.svelte';
+	import ReactionLayer from '$lib/components/messenger/ReactionLayer.svelte';
+	import { MessageReactions } from '$lib/groups/messageReactions.svelte';
+	import { branchPath } from '$lib/groups/model';
+	import { pendingMessage } from '$lib/groups/pending';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -43,13 +46,10 @@
 	// Scrolled up while messages arrive: the time of the last one before them.
 	let belowSince = $state<number | null>(null);
 	let highlighted = $state<string | null>(null);
-
-	// My reactions that the server has not confirmed yet, by message (null = removed).
-	let myPicks = $state<Record<string, string | null>>({});
-	let reactingTo = $state<{ message: Statement; anchor: DOMRect } | null>(null);
-	let reactionsShownId = $state<string | null>(null);
-	let reactionError = $state('');
-	let saving: Promise<void> = Promise.resolve();
+	const reactions = new MessageReactions(
+		() => groupId,
+		() => data.uid,
+	);
 
 	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : data.group.statement);
 	const isMember = $derived(
@@ -91,7 +91,6 @@
 			...data.members.map((m) => [m.uid, m.displayName] as const),
 		]),
 	);
-	const reactionsShown = $derived(messages.find((m) => m.statementId === reactionsShownId));
 	const subtitle = $derived.by(() => {
 		if (!data.canRead) return data.community.statement;
 		const names = data.members
@@ -113,9 +112,18 @@
 		scrollEl?.scrollTo({ top: scrollEl.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
 	}
 
-	async function scrollToFirstUnread() {
+	/** The message whose branch I come back from: the conversation opens there. */
+	let cameFrom: string | undefined;
+	afterNavigate(({ from }) => {
+		cameFrom = from?.params?.id === groupId ? from.params.message : undefined;
+		if (cameFrom) scrollToStart();
+	});
+
+	/** Where I start reading: the message I came back to, else the first unread, else the end. */
+	async function scrollToStart() {
 		await tick();
-		const divider = scrollEl?.querySelector('.conversation__unread');
+		const back = cameFrom && document.getElementById(`m-${cameFrom}`);
+		const divider = back || scrollEl?.querySelector('.conversation__unread');
 		if (divider) divider.scrollIntoView({ block: 'center' });
 		else await scrollToEnd();
 		following = isNearBottom();
@@ -201,10 +209,8 @@
 		belowSince = null;
 		pending = [];
 		replyTo = null;
-		myPicks = {};
-		reactingTo = null;
-		reactionsShownId = null;
-		scrollToFirstUnread();
+		reactions.reset();
+		scrollToStart();
 		if (!readable) return;
 		const id = groupId;
 		const mayReport = member;
@@ -215,7 +221,7 @@
 			if (!stick && belowSince === null) belowSince = (live ?? data.messages).at(-1)?.createdAt ?? 0;
 			live = next;
 			updateScreen(`g/${id}`, (group) => ({ ...group, messages: next }));
-			forgetConfirmedPicks(next);
+			reactions.forgetConfirmed(next);
 			if (stick && !first) scrollToEnd(true);
 			if (!first) reportSeen();
 			first = false;
@@ -238,7 +244,7 @@
 	$effect(() => {
 		void groupId;
 		if (!readable || !member || !fresh) return;
-		if (untrack(() => atBottom)) scrollToFirstUnread();
+		if (untrack(() => atBottom)) scrollToStart();
 		untrack(postSeen);
 	});
 
@@ -263,46 +269,6 @@
 		return () => clearInterval(timer);
 	});
 
-	function currentReactions(message: Statement): Reactions {
-		const pick = myPicks[message.statementId];
-		const saved = reactionsOf(message);
-
-		return pick === undefined ? saved : withReaction(saved, data.uid, pick);
-	}
-
-	function forgetConfirmedPicks(next: Statement[]) {
-		const waiting = untrack(() => myPicks);
-		const saved = new Map(next.map((m) => [m.statementId, reactionsOf(m)[data.uid] ?? null]));
-		myPicks = Object.fromEntries(Object.entries(waiting).filter(([id, pick]) => saved.get(id) !== pick));
-	}
-
-	/** Shows my reaction at once and saves it. Picking the same emoji again removes it. */
-	function react(message: Statement, emoji: string) {
-		const id = message.statementId;
-		const inGroup = groupId;
-		const pick = currentReactions(message)[data.uid] === emoji ? null : emoji;
-		myPicks = { ...myPicks, [id]: pick };
-		reactingTo = null;
-		reactionError = '';
-		// One at a time, so a quick change of mind is saved in the right order.
-		saving = saving.then(async () => {
-			try {
-				const res = await fetch(`/g/${inGroup}/react`, {
-					method: 'POST',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ messageId: id, emoji: pick }),
-				});
-				if (!res.ok) throw new Error(`status ${res.status}`);
-			} catch (e) {
-				console.error('[chat] reaction not saved:', e instanceof Error ? e.message : e);
-				if (inGroup !== groupId || myPicks[id] !== pick) return;
-				const { [id]: _failed, ...rest } = myPicks;
-				myPicks = rest;
-				reactionError = $t('Your reaction was not saved. Try again.');
-			}
-		});
-	}
-
 	function startReply(message: Statement) {
 		replyTo = message;
 		inputEl?.focus();
@@ -318,27 +284,10 @@
 
 	/** Show my message at once with a clock; the server copy replaces it. */
 	function addPending(body: string, quoted: Statement | null): string {
-		const now = Date.now();
-		const id = `pending-${now}`;
-		const optimistic = {
-			...(messages[messages.length - 1] ?? data.group),
-			statementId: id,
-			statement: body,
-			creatorId: data.uid,
-			reactions: undefined,
-			createdAt: now,
-			lastUpdate: now,
-			replyTo: quoted
-				? {
-						statementId: quoted.statementId,
-						statement: quoted.statement,
-						creatorDisplayName: quoted.creator?.displayName ?? '',
-					}
-				: undefined,
-		} as Statement;
-		pending = [...pending, optimistic];
+		const message = pendingMessage(messages[messages.length - 1] ?? data.group, body, data.uid, quoted);
+		pending = [...pending, message];
 
-		return id;
+		return message.statementId;
 	}
 </script>
 
@@ -407,14 +356,18 @@
 							? 'pending'
 							: ticksFor(row.message, readUpTo)}
 						quotedSenderId={row.message.replyTo ? authorOf.get(row.message.replyTo.statementId) : undefined}
-						reactions={currentReactions(row.message)}
+						reactions={reactions.of(row.message)}
 						onReact={data.canReact && !pendingIds.has(row.message.statementId)
-							? (message, anchor) => (reactingTo = { message, anchor })
+							? (message, anchor) => (reactions.target = { message, anchor })
 							: undefined}
-						onShowReactions={(message) => (reactionsShownId = message.statementId)}
+						onShowReactions={(message) => (reactions.shownId = message.statementId)}
 						onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
 						onQuoteClick={jumpTo}
+						branchHref={data.canPost && !pendingIds.has(row.message.statementId)
+							? branchPath(groupId, row.message.statementId)
+							: undefined}
 					/>
+					<BranchLink message={row.message} {mine} href={branchPath(groupId, row.message.statementId)} />
 				</li>
 			{:else}
 				<li class="conversation__day"><span>{$t('No messages yet. Say hello.')}</span></li>
@@ -438,36 +391,14 @@
 	{/if}
 </div>
 
-{#if reactingTo}
-	{@const target = reactingTo}
-	<ReactionPicker
-		anchor={target.anchor}
-		mine={currentReactions(target.message)[data.uid]}
-		text={target.message.statement}
-		onpick={(emoji) => react(target.message, emoji)}
-		onclose={() => (reactingTo = null)}
-	/>
-{/if}
-
-{#if reactionsShown && Object.keys(currentReactions(reactionsShown)).length > 0}
-	{@const shown = reactionsShown}
-	{@const reactions = currentReactions(shown)}
-	<ReactionList
-		{reactions}
-		uid={data.uid}
-		nameOf={(id) => names.get(id) || $t('Anonymous')}
-		canReact={data.canReact}
-		onremove={() => {
-			react(shown, reactions[data.uid]);
-			reactionsShownId = null;
-		}}
-		onclose={() => (reactionsShownId = null)}
-	/>
-{/if}
-
-{#if reactionError}
-	<p class="conversation__reaction-error" role="alert">{reactionError}</p>
-{/if}
+<ReactionLayer
+	{reactions}
+	{messages}
+	uid={data.uid}
+	{names}
+	canReact={data.canReact}
+	branchHrefOf={(message) => (data.canPost ? branchPath(groupId, message.statementId) : undefined)}
+/>
 
 {#if data.canRead}
 	<footer class="conversation__footer">
@@ -556,13 +487,6 @@
 	}
 	.conversation__error {
 		margin: var(--space-sm) var(--space-md);
-		color: var(--critique);
-	}
-	.conversation__reaction-error {
-		margin: 0;
-		padding: var(--space-sm) var(--space-md);
-		text-align: center;
-		background: var(--chat-bar);
 		color: var(--critique);
 	}
 	.conversation__requests {

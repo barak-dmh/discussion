@@ -15,8 +15,9 @@ import type { ComposerChoice } from '$lib/chat/node';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const { root, statements } = await loadConversation(params.id, locals.user).catch(async (e) => {
-		// Notices link here for a group or a message in one too.
-		const screen = locals.user && isHttpError(e, 404) ? await groupScreenOf(params.id) : null;
+		// Notices link here for a group or a message in one too. Signed out, the
+		// group's screen sends the person to sign in and back.
+		const screen = isHttpError(e, 404) ? await groupScreenOf(params.id) : null;
 		if (screen) throw redirect(307, screen);
 		throw e;
 	});

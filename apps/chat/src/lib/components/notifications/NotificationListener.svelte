@@ -13,8 +13,9 @@
 	import { isAnnouncements } from '$lib/groups/model';
 	import { messageNews } from '$lib/groups/newMessages';
 	import { watchGroups } from '$lib/groups/watchGroups';
-	import { inAppAllowed, listenForPush, subscribeToNotifications } from '$lib/notifications';
-	import { getPermission, getSubscriptionState, isStandalone, registerQuietly } from '$lib/push';
+	import { listenForPush, subscribeToNotifications } from '$lib/notifications';
+	import { forgetPopUpRules, mayPopUp } from '$lib/popUpRules';
+	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
 	import { dismissToastsFor, pushToast } from '$lib/stores/notifications';
 	import type { NotificationType, SimpleStatement, Statement } from '@freedi/shared-types';
 
@@ -41,10 +42,10 @@
 		stopWatching = watchGroups(groupIds, onGroupChange);
 	}
 
-	/** A toast for a new message, unless its conversation is on screen. */
+	/** A toast for a new message, unless its conversation is on screen or quieted. */
 	async function announce(group: Statement, message: SimpleStatement) {
 		const targetPath = `/g/${group.statementId}`;
-		if (page.url.pathname === targetPath || !(await inAppAllowed())) return;
+		if (page.url.pathname === targetPath || !(await mayPopUp(group.statementId))) return;
 		// Signed out, or opened the group, while waiting for the answer.
 		if (gone || page.url.pathname === targetPath) return;
 		const sender = message.creator?.displayName;
@@ -60,9 +61,8 @@
 		const { parentId, creatorName, text } = notice;
 		// The shared projects also write a notice for every group message: that one has its toast.
 		const seen = () => gone || watched.split(',').includes(parentId) || page.url.pathname.endsWith(`/${parentId}`);
-		if (seen() || !(await inAppAllowed())) return;
-		// Followed for a daily or weekly summary: it waits in the notification center.
-		if (['daily', 'weekly', 'muted'].includes(await getSubscriptionState(parentId)) || seen()) return;
+		// Followed for a daily or weekly summary, or muted: it waits in the notification center.
+		if (seen() || !(await mayPopUp(parentId)) || seen()) return;
 		pushToast({
 			title: notice.parentStatement ?? $t('New activity'),
 			body: creatorName ? `${creatorName}: ${text}` : text,
@@ -100,8 +100,10 @@
 		void invalidate('chat:unread');
 	}
 
-	afterNavigate(({ to }) => {
+	afterNavigate(({ from, to }) => {
 		if (to) dismissToastsFor(to.url.pathname);
+		// Pop-up choices are made on these screens: ask for them again.
+		if (from && /^\/settings|\/info$/.test(from.url.pathname)) forgetPopUpRules();
 		void refresh();
 		if (!listIsOld || to?.url.pathname !== '/chats') return;
 		listIsOld = false;
@@ -109,7 +111,10 @@
 	});
 
 	function onVisible() {
-		if (document.visibilityState === 'visible') void refresh();
+		if (document.visibilityState !== 'visible') return;
+		// Choices may have changed on another device meanwhile.
+		forgetPopUpRules();
+		void refresh();
 	}
 
 	onMount(() => {

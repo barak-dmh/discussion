@@ -6,6 +6,7 @@
 import { error } from '@sveltejs/kit';
 import { Collections, Role, StatementType } from '@freedi/shared-types';
 import type { Statement, StatementSubscription } from '@freedi/shared-types';
+import type { UnreadGroup } from '$lib/badge';
 import { adminDb } from './firebaseAdmin';
 import { getStatement, toStatement, withTimeout } from './conversation';
 import { votesOf } from './messageVotes';
@@ -130,15 +131,27 @@ export async function loadMyChats(uid: string): Promise<ChatRow[]> {
 export async function loadUnread(
 	uid: string,
 	reading?: string,
-): Promise<{ unread: number; groupIds: string[] }> {
+): Promise<{ unread: number; groupIds: string[]; groups: UnreadGroup[] }> {
 	const subs = (await mySubscriptions(uid)).filter((s) => s.parentId && s.parentId !== TOP_PARENT);
 	const groups = await getMany(subs.map((s) => s.statementId));
 	const shown = subs.filter((s) => groups.has(s.statementId) && !groups.get(s.statementId)?.hide);
 
+	const waiting: UnreadGroup[] = [];
+	for (const sub of shown) {
+		const group = groups.get(sub.statementId);
+		const unread = group ? unreadCount(group, sub) : 0;
+		if (!group || unread === 0 || sub.statementId === reading) continue;
+		waiting.push({
+			id: sub.statementId,
+			name: group.statement,
+			isAnnouncements: isAnnouncements(group),
+			unread,
+		});
+	}
+
 	return {
-		unread: shown
-			.filter((s) => s.statementId !== reading)
-			.reduce((sum, s) => sum + unreadCount(groups.get(s.statementId) ?? {}, s), 0),
+		unread: waiting.reduce((sum, group) => sum + group.unread, 0),
+		groups: waiting,
 		groupIds: shown.map((s) => s.statementId).sort(),
 	};
 }

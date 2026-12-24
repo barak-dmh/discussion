@@ -4,14 +4,11 @@
  * Firebase-free means it can be seeded server-side (SSR first paint) and unit
  * tested without the SDK.
  */
-import { derived, writable, get } from 'svelte/store';
+import { writable, get } from 'svelte/store';
 import type { NotificationType } from '@freedi/shared-types';
 
 /** Most-recent-first list of the signed-in user's notifications. */
 export const notifications = writable<NotificationType[]>([]);
-
-/** Unread count drives the bell badge. */
-export const unreadCount = derived(notifications, ($n) => $n.filter((x) => !x.read).length);
 
 /** Pop-ups inside the app: a new group message, or a new notice. */
 export interface Toast {

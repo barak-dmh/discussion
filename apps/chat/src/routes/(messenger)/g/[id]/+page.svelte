@@ -5,7 +5,7 @@
 	import type { Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
 	import { lang, t, tp } from '$lib/i18n';
-	import { refreshBadge } from '$lib/badge';
+	import { markGroupsSeen } from '$lib/groups/markSeen';
 	import { updateScreen } from '$lib/screens';
 	import { dayChip } from '$lib/groups/dates';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
@@ -183,19 +183,7 @@
 
 	function sendSeen(id: string) {
 		unreported = false;
-		updateScreen('chats', (list) => ({
-			...list,
-			chats: list.chats.map((row) => (row.group.statementId === id ? { ...row, unread: 0 } : row)),
-		}));
-		fetch(`/g/${id}?/seen`, {
-			method: 'POST',
-			body: new FormData(),
-			headers: { 'x-sveltekit-action': 'true' },
-		})
-			.then(refreshBadge)
-			.catch(() => {
-				/* best effort: the next visit marks it seen anyway */
-			});
+		void markGroupsSeen([id]);
 	}
 
 	function onFocus() {

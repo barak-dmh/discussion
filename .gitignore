@@ -165,3 +165,5 @@ freedi-test-key*.json
 !.env.freedi-test
 # Built server copied in before a deploy
 site/chat-build/
+# Worktrees of Claude agents
+.claude/worktrees/

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/i18n';
+	import { isSoundOn, previewSound, setSoundOn } from '$lib/messageSound';
 	import { appliedZone, deviceTimezone, isKnownZone } from '$lib/quietHours';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import { NotificationFrequency, type NotificationSettings } from '@freedi/shared-types';
@@ -31,7 +32,18 @@
 
 	let stored = $state(initial.quietHours);
 	let deviceZone = $state('');
-	onMount(() => (deviceZone = deviceTimezone()));
+	let sound = $state(true);
+	onMount(() => {
+		deviceZone = deviceTimezone();
+		sound = isSoundOn();
+	});
+
+	/** Kept on this device at once, without the Save button. */
+	function onSound() {
+		setSoundOn(sound);
+		if (sound) void previewSound();
+	}
+
 	const untouched = $derived(stored?.startTime === quietStart && stored?.endTime === quietEnd);
 	// The zone these hours count in: as stored, or this device's once I change them.
 	const quietZone = $derived(untouched ? appliedZone(stored?.timezone) : deviceZone);
@@ -126,6 +138,16 @@
 			<input class="settings__switch" type="checkbox" bind:checked={channelEmail} role="switch" />
 		</label>
 	</fieldset>
+
+	<section class="settings__card">
+		<label class="settings__row">
+			<span class="settings__row-main">
+				<span class="settings__row-title">{$t('Message sound')}</span>
+				<span class="settings__row-sub">{$t('Play a short sound for new messages while the app is open on this device')}</span>
+			</span>
+			<input class="settings__switch" type="checkbox" bind:checked={sound} onchange={onSound} role="switch" />
+		</label>
+	</section>
 
 	<fieldset class="settings__card" disabled={muted} class:settings__card--off={muted}>
 		<legend class="settings__legend">{$t('How often')}</legend>

@@ -5,9 +5,14 @@
   to full notification settings.
 -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { t } from '$lib/i18n';
-	import { notifications, unreadCount } from '$lib/stores/notifications';
+	import { unreadGroups } from '$lib/badge';
+	import { bellCount, bellNotices } from '$lib/bell';
+	import { markGroupsSeen } from '$lib/groups/markSeen';
+	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
+	import UnreadBadge from '$lib/components/groups/UnreadBadge.svelte';
+	import Icon from '$lib/components/messenger/Icon.svelte';
 	import { listenForPush, markAllNotificationsRead, markNotificationsRead } from '$lib/notifications';
 	import { enablePush, getPermission, getPushSupport } from '$lib/push';
 	import type { NotificationType } from '@freedi/shared-types';
@@ -68,15 +73,18 @@
 		await goto(n.targetPath ?? `/q/${n.parentId}`);
 	}
 
-	function onMarkAll() {
+	async function onMarkAll() {
 		void markAllNotificationsRead();
+		await markGroupsSeen($unreadGroups.map((group) => group.id));
+		// The numbers in the chat list, if it is on screen.
+		await invalidate('chat:unread');
 	}
 </script>
 
 <div class="ncenter" role="dialog" aria-label={$t('Notifications')}>
 	<header class="ncenter__head">
 		<h2 class="ncenter__title">{$t('Notifications')}</h2>
-		{#if $unreadCount > 0}
+		{#if $bellCount > 0}
 			<button class="ncenter__action" onclick={onMarkAll}>{$t('Mark all read')}</button>
 		{/if}
 	</header>
@@ -108,16 +116,25 @@
 	{/if}
 
 	<div class="ncenter__list">
-		{#if $notifications.length === 0}
+		{#each $unreadGroups as group (group.id)}
+			<a class="ncenter__group" href={`/g/${group.id}`} onclick={onClose}>
+				<GroupIcon name={group.name} announcements={group.isAnnouncements} size={32} />
+				<span class="ncenter__group-name" dir="auto">
+					{group.isAnnouncements ? $t('Announcements') : group.name}
+				</span>
+				<UnreadBadge count={group.unread} />
+			</a>
+		{/each}
+		{#if $bellNotices.length === 0 && $unreadGroups.length === 0}
 			<div class="ncenter__empty">
-				<span class="ncenter__empty-icon" aria-hidden="true">🔔</span>
+				<span class="ncenter__empty-icon"><Icon name="bell" size={28} /></span>
 				<p class="ncenter__empty-title">{$t('You’re all caught up')}</p>
 				<p class="ncenter__empty-sub">
 					{$t('Follow a discussion and we’ll let you know when your input is needed.')}
 				</p>
 			</div>
 		{:else}
-			{#each $notifications as n (n.notificationId)}
+			{#each $bellNotices as n (n.notificationId)}
 				<NotificationCard notification={n} {onNavigate} />
 			{/each}
 		{/if}
@@ -147,7 +164,7 @@
 		background: linear-gradient(0deg, var(--glass-bg), var(--glass-bg)), var(--bg-color);
 		display: flex;
 		flex-direction: column;
-		width: min(360px, calc(100vw - 24px));
+		width: 100%;
 		max-height: min(560px, calc(100vh - 80px));
 		border-radius: var(--radius-md);
 		overflow: hidden;
@@ -211,6 +228,31 @@
 			overflow-y: auto;
 		}
 
+		&__group {
+			display: flex;
+			align-items: center;
+			gap: var(--space-sm);
+			padding: var(--space-sm) var(--space-md);
+			padding-inline-start: var(--space-lg);
+			color: var(--text-body);
+			background: var(--question-soft);
+			border-bottom: 1px solid var(--glass-border);
+
+			&:hover {
+				text-decoration: none;
+				background: var(--bg-muted);
+			}
+		}
+		&__group-name {
+			flex: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			font-size: 0.85rem;
+			font-weight: 700;
+		}
+
 		&__empty {
 			display: flex;
 			flex-direction: column;
@@ -220,8 +262,7 @@
 			padding: var(--space-xl) var(--space-md);
 		}
 		&__empty-icon {
-			font-size: 1.6rem;
-			opacity: 0.7;
+			color: var(--text-muted);
 		}
 		&__empty-title {
 			font-weight: 700;

@@ -7,7 +7,7 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default defineConfig(
-	globalIgnores(['**/dist/', '**/build/', '**/.svelte-kit/', '**/coverage/', 'site/chat-build/']),
+	globalIgnores(['**/dist/', '**/build/', '**/.svelte-kit/', '**/coverage/', 'site/chat-build/', '.claude/worktrees/']),
 	js.configs.recommended,
 	ts.configs.recommended,
 	{

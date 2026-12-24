@@ -90,6 +90,13 @@ Two Trello twists:
   from `../Freedi-app` and are Tal's: check that they are up, do not stop them, and remove
   any test data you add. UI cards are looked at in Hebrew (RTL) and English, on a phone width
   and above 900px (the desktop layout).
+  When Tal's emulators are down or hold his data, run your own Firestore and Auth on free
+  ports (check with `nc -z` first) under a `demo-` project id, with a copy of
+  `../Freedi-app/firestore.rules`. Point the app at them with `FIRESTORE_EMULATOR_HOST`,
+  `FIREBASE_AUTH_EMULATOR_HOST`, `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_PROJECT_ID` and
+  `CHAT_WITHOUT_FUNCTIONS=true`; the browser's two ports are fixed in
+  `src/lib/firebaseClient.ts`, so change them there and restore the file before committing.
+  Use `--host 127.0.0.1`: a login on `localhost` would replace Tal's own local session.
 - **Agents** for M and L lanes: `general-purpose` for Svelte and server code (the
   `react-firebase-engineer` is for React), `scss-architect` for styling only,
   `backend-security-engineer` for auth, invites and permissions. Models as in parallel-work.

@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+# Signing keys. NEVER commit one.
+*.keystore
+*.jks
+*.apk
+*.aab

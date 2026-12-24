@@ -83,5 +83,10 @@
   "Editing message": "עריכת הודעה",
   "Cancel editing": "ביטול העריכה",
   "Save changes": "שמירת השינויים",
-  "Edit": "עריכה"
+  "Edit": "עריכה",
+  "Delete": "מחיקה",
+  "This message was deleted": "ההודעה נמחקה",
+  "Delete this message?": "למחוק את ההודעה?",
+  "Cancel": "ביטול",
+  "The message was not deleted. Try again.": "ההודעה לא נמחקה. נסו שוב."
 }

@@ -83,5 +83,10 @@
   "Editing message": "ویرایش پیام",
   "Cancel editing": "لغو ویرایش",
   "Save changes": "ذخیرهٔ تغییرات",
-  "Edit": "ویرایش"
+  "Edit": "ویرایش",
+  "Delete": "حذف",
+  "This message was deleted": "این پیام حذف شد",
+  "Delete this message?": "این پیام حذف شود؟",
+  "Cancel": "لغو",
+  "The message was not deleted. Try again.": "پیام حذف نشد. دوباره تلاش کنید."
 }

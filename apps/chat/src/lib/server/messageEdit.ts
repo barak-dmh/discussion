@@ -5,6 +5,7 @@
  */
 import { error } from '@sveltejs/kit';
 import { Collections } from '@freedi/shared-types';
+import { FieldValue } from 'firebase-admin/firestore';
 import type { Statement } from '@freedi/shared-types';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
@@ -50,6 +51,7 @@ export async function editMessage(
 	if (body.length > MAX_MESSAGE_LENGTH) throw error(400, 'Message is too long');
 
 	const { group, message } = await ownMessage(user, groupId, messageId);
+	if (message.deletedAt) throw error(409, 'This message was deleted');
 	if (body === message.statement) return;
 
 	const now = Date.now();
@@ -67,4 +69,60 @@ export async function editMessage(
 		});
 	}
 	await batch.commit();
+}
+
+/** Firestore takes at most 500 writes in a batch; stay well under. */
+const CHUNK = 400;
+
+/**
+ * Deletes one of my messages, keeping its place. The text is removed from the
+ * stored document (not only hidden), and from the copies of it that other
+ * documents keep: quotes in replies, the group's preview, in-app notices.
+ * A push that was already sent cannot be taken back.
+ */
+export async function deleteMessage(user: SessionUser, groupId: string, messageId: string): Promise<void> {
+	const { group, message } = await ownMessage(user, groupId, messageId);
+	if (message.deletedAt) throw error(409, 'This message was already deleted');
+
+	const statements = adminDb.collection(Collections.statements);
+	const now = Date.now();
+	const batch = adminDb.batch();
+	batch.update(statements.doc(messageId), {
+		statement: '',
+		deletedAt: now,
+		lastUpdate: now,
+		editedAt: FieldValue.delete(),
+		reactions: FieldValue.delete(),
+		replyTo: FieldValue.delete(),
+	});
+	// Without the entry the chat list falls back to the group's description.
+	if (group.lastSubStatements?.some((s) => s.statementId === messageId)) {
+		batch.update(statements.doc(groupId), {
+			lastSubStatements: group.lastSubStatements.filter((s) => s.statementId !== messageId),
+		});
+	}
+	await batch.commit();
+
+	// Copies of the text elsewhere. The message is already gone for readers, so
+	// a failure here is logged and does not undo the delete.
+	try {
+		const notices = adminDb.collection(Collections.inAppNotifications);
+		const [quotes, ownNotices, branchNotices] = await Promise.all([
+			statements.where('replyTo.statementId', '==', messageId).get(),
+			notices.where('statementId', '==', messageId).get(),
+			notices.where('parentId', '==', messageId).get(),
+		]);
+		const wipes = [
+			...quotes.docs.map((d) => ({ ref: d.ref, data: { 'replyTo.statement': '' } })),
+			...ownNotices.docs.map((d) => ({ ref: d.ref, data: { text: '' } })),
+			...branchNotices.docs.map((d) => ({ ref: d.ref, data: { parentStatement: '' } })),
+		];
+		for (let i = 0; i < wipes.length; i += CHUNK) {
+			const chunk = adminDb.batch();
+			for (const { ref, data } of wipes.slice(i, i + CHUNK)) chunk.update(ref, data);
+			await chunk.commit();
+		}
+	} catch (e) {
+		console.error('[chat] copies of a deleted message not cleared:', e instanceof Error ? e.message : e);
+	}
 }

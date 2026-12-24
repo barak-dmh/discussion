@@ -83,5 +83,10 @@
   "Editing message": "Bericht bewerken",
   "Cancel editing": "Bewerken annuleren",
   "Save changes": "Wijzigingen opslaan",
-  "Edit": "Bewerken"
+  "Edit": "Bewerken",
+  "Delete": "Verwijderen",
+  "This message was deleted": "Dit bericht is verwijderd",
+  "Delete this message?": "Dit bericht verwijderen?",
+  "Cancel": "Annuleren",
+  "The message was not deleted. Try again.": "Het bericht is niet verwijderd. Probeer het opnieuw."
 }

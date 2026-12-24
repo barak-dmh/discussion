@@ -14,6 +14,7 @@
 		canReact,
 		branchHrefOf,
 		onEdit,
+		onDelete,
 	}: {
 		reactions: MessageReactions;
 		messages: Statement[];
@@ -24,6 +25,8 @@
 		branchHrefOf?: (message: Statement) => string | undefined;
 		/** Puts one of my messages in the box to change it. */
 		onEdit?: (message: Statement) => void;
+		/** Asks to delete one of my messages. */
+		onDelete?: (message: Statement) => void;
 	} = $props();
 
 	const shown = $derived(messages.find((m) => m.statementId === reactions.shownId));
@@ -41,6 +44,12 @@
 			? () => {
 					reactions.target = null;
 					onEdit(message);
+				}
+			: undefined}
+		ondelete={onDelete && message.creatorId === uid
+			? () => {
+					reactions.target = null;
+					onDelete(message);
 				}
 			: undefined}
 		onpick={(emoji) => reactions.react(message, emoji)}

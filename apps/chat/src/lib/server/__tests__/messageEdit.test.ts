@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { docs, updates, access } = vi.hoisted(() => ({
+const { docs, updates, access, found } = vi.hoisted(() => ({
+	found: new Map<string, string[]>(),
 	docs: new Map<string, Record<string, unknown>>(),
 	updates: [] as { id: string; data: Record<string, unknown> }[],
 	access: { role: 'member', communityRole: null as string | null, readable: true },
@@ -8,7 +9,12 @@ const { docs, updates, access } = vi.hoisted(() => ({
 
 vi.mock('../firebaseAdmin', () => ({
 	adminDb: {
-		collection: () => ({ doc: (id: string) => id }),
+		collection: (name: string) => ({
+			doc: (id: string) => `${name}/${id}`,
+			where: (field: string) => ({
+				get: async () => ({ docs: (found.get(`${name}:${field}`) ?? []).map((ref) => ({ ref })) }),
+			}),
+		}),
 		batch: () => ({
 			update: (id: string, data: Record<string, unknown>) => updates.push({ id, data }),
 			commit: async () => {},
@@ -19,7 +25,7 @@ vi.mock('../conversation', () => ({ getStatement: async (id: string) => docs.get
 vi.mock('../groups', () => ({ readAccessOf: async () => access }));
 vi.mock('../groupWrites', () => ({ MAX_MESSAGE_LENGTH: 4000 }));
 
-import { editMessage } from '../messageEdit';
+import { deleteMessage, editMessage } from '../messageEdit';
 
 const ME = { uid: 'me' } as never;
 const group = (extra = {}) => ({ statementId: 'g1', parentId: 'c1', statementType: 'group', ...extra });
@@ -35,6 +41,7 @@ const message = (extra = {}) => ({
 describe('editMessage', () => {
 	beforeEach(() => {
 		updates.length = 0;
+		found.clear();
 		docs.clear();
 		docs.set('g1', group());
 		docs.set('m1', message());
@@ -44,7 +51,7 @@ describe('editMessage', () => {
 	it('saves the new text and marks it edited', async () => {
 		await editMessage(ME, 'g1', 'm1', '  new words ');
 		expect(updates).toHaveLength(1);
-		expect(updates[0].id).toBe('m1');
+		expect(updates[0].id).toBe('statements/m1');
 		expect(updates[0].data).toMatchObject({ statement: 'new words' });
 		expect(typeof updates[0].data.editedAt).toBe('number');
 	});
@@ -70,7 +77,7 @@ describe('editMessage', () => {
 	it('edits a reply inside a branch of the group', async () => {
 		docs.set('r1', message({ statementId: 'r1', parentId: 'm1' }));
 		await editMessage(ME, 'g1', 'r1', 'fixed');
-		expect(updates[0].id).toBe('r1');
+		expect(updates[0].id).toBe('statements/r1');
 	});
 
 	it('refuses someone who may no longer post', async () => {
@@ -81,13 +88,73 @@ describe('editMessage', () => {
 	it('keeps the group’s last-message preview in step when it is the latest', async () => {
 		docs.set('g1', group({ lastSubStatements: [{ statementId: 'm1', statement: 'old' }] }));
 		await editMessage(ME, 'g1', 'm1', 'new');
-		const preview = updates.find((u) => u.id === 'g1');
+		const preview = updates.find((u) => u.id === 'statements/g1');
 		expect(preview?.data.lastSubStatements).toEqual([{ statementId: 'm1', statement: 'new' }]);
 	});
 
 	it('leaves the preview alone when another message is the latest', async () => {
 		docs.set('g1', group({ lastSubStatements: [{ statementId: 'm9', statement: 'later' }] }));
 		await editMessage(ME, 'g1', 'm1', 'new');
-		expect(updates.find((u) => u.id === 'g1')).toBeUndefined();
+		expect(updates.find((u) => u.id === 'statements/g1')).toBeUndefined();
+	});
+});
+
+describe('deleteMessage', () => {
+	beforeEach(() => {
+		updates.length = 0;
+		found.clear();
+		docs.clear();
+		docs.set('g1', group());
+		docs.set('m1', message());
+		Object.assign(access, { role: 'member', communityRole: null, readable: true });
+	});
+
+	it('empties the stored text and marks it deleted', async () => {
+		await deleteMessage(ME, 'g1', 'm1');
+		expect(updates[0].id).toBe('statements/m1');
+		expect(updates[0].data).toMatchObject({ statement: '' });
+		expect(typeof updates[0].data.deletedAt).toBe('number');
+	});
+
+	it('refuses someone else’s message, even for an admin', async () => {
+		access.role = 'admin';
+		await expect(deleteMessage({ uid: 'other' } as never, 'g1', 'm1')).rejects.toMatchObject({ status: 403 });
+		expect(updates).toHaveLength(0);
+	});
+
+	it('refuses a message that was already deleted, and editing it', async () => {
+		docs.set('m1', message({ deletedAt: 5, statement: '' }));
+		await expect(deleteMessage(ME, 'g1', 'm1')).rejects.toMatchObject({ status: 409 });
+		await expect(editMessage(ME, 'g1', 'm1', 'back')).rejects.toMatchObject({ status: 409 });
+		expect(updates).toHaveLength(0);
+	});
+
+	it('refuses a message outside the group (a question page)', async () => {
+		docs.set('q1', { statementId: 'q1', parentId: 'top', statementType: 'question' });
+		docs.set('opt', message({ statementId: 'opt', parentId: 'q1' }));
+		await expect(deleteMessage(ME, 'g1', 'opt')).rejects.toMatchObject({ status: 404 });
+	});
+
+	it('takes the message out of the group’s preview when it was the latest', async () => {
+		docs.set('g1', group({ lastSubStatements: [{ statementId: 'm1', statement: 'secret' }] }));
+		await deleteMessage(ME, 'g1', 'm1');
+		expect(updates.find((u) => u.id === 'statements/g1')?.data.lastSubStatements).toEqual([]);
+	});
+
+	it('leaves the preview alone when another message is the latest', async () => {
+		docs.set('g1', group({ lastSubStatements: [{ statementId: 'm9', statement: 'later' }] }));
+		await deleteMessage(ME, 'g1', 'm1');
+		expect(updates.find((u) => u.id === 'statements/g1')).toBeUndefined();
+	});
+
+	it('wipes the text from quotes and in-app notices', async () => {
+		found.set('statements:replyTo.statementId', ['statements/q9']);
+		found.set('inAppNotifications:statementId', ['inAppNotifications/n1']);
+		found.set('inAppNotifications:parentId', ['inAppNotifications/n2']);
+		await deleteMessage(ME, 'g1', 'm1');
+		const wiped = Object.fromEntries(updates.slice(1).map((u) => [u.id, u.data]));
+		expect(wiped['statements/q9']).toEqual({ 'replyTo.statement': '' });
+		expect(wiped['inAppNotifications/n1']).toEqual({ text: '' });
+		expect(wiped['inAppNotifications/n2']).toEqual({ parentStatement: '' });
 	});
 });

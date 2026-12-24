@@ -3,7 +3,7 @@ import { fail } from '@sveltejs/kit';
 import type { Actions } from './$types';
 import { sendGroupMessage } from '$lib/server/groupWrites';
 import { messageOf, statusOf } from '$lib/server/groupForms';
-import { editMessage } from '$lib/server/messageEdit';
+import { deleteMessage, editMessage } from '$lib/server/messageEdit';
 import { requireUser } from '$lib/server/requireUser';
 
 export const actions: Actions = {
@@ -19,6 +19,18 @@ export const actions: Actions = {
 		}
 
 		return { sent: true };
+	},
+	/** Delete one of my own messages (the server checks it is mine). */
+	delete: async ({ request, locals, params, url }) => {
+		const user = requireUser(locals.user, url);
+		const messageId = String((await request.formData()).get('messageId') ?? '');
+		try {
+			await deleteMessage(user, params.id, messageId);
+		} catch (e) {
+			return fail(statusOf(e), { error: messageOf(e, 'Failed to delete') });
+		}
+
+		return { deleted: true };
 	},
 	/** Change the text of one of my own messages (the server checks it is mine). */
 	edit: async ({ request, locals, params, url }) => {

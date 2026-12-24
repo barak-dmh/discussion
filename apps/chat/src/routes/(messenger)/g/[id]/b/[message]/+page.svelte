@@ -13,6 +13,7 @@
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import DeleteMessage from '$lib/components/messenger/DeleteMessage.svelte';
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import MessageBubble from '$lib/components/messenger/MessageBubble.svelte';
 	import ReactionLayer from '$lib/components/messenger/ReactionLayer.svelte';
@@ -27,6 +28,8 @@
 	let replyTo = $state<Statement | null>(null);
 	// My message whose text is in the box, being changed.
 	let editing = $state<Statement | null>(null);
+	// My message I was asked to delete: the confirm dialog is open while it is set.
+	let deleting = $state<Statement | null>(null);
 	let text = $state('');
 	let sending = $state(false);
 	let scrollEl: HTMLDivElement | undefined = $state();
@@ -100,6 +103,10 @@
 		};
 	});
 
+	function askDelete(message: Statement) {
+		deleting = message;
+	}
+
 	function startEdit(message: Statement) {
 		replyTo = null;
 		editing = message;
@@ -140,11 +147,12 @@
 		onShowReactions={(target) => (reactions.shownId = target.statementId)}
 		onReply={waiting ? undefined : onReply}
 		onEdit={data.canPost && !waiting && message.creatorId === data.uid ? startEdit : undefined}
+		onDelete={data.canPost && !waiting && message.creatorId === data.uid ? askDelete : undefined}
 		onQuoteClick={jumpTo}
 	/>
 {/snippet}
 
-<AppBar title={$t('Replies to the message')} subtitle={root.statement} backHref={`/g/${groupId}`} />
+<AppBar title={$t('Replies to the message')} subtitle={root.deletedAt ? $t('This message was deleted') : root.statement} backHref={`/g/${groupId}`} />
 
 <div class="thread" bind:this={scrollEl} onscroll={onScroll}>
 	{#if form && 'error' in form && form.error}
@@ -168,7 +176,9 @@
 	</ol>
 </div>
 
-<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? startEdit : undefined} />
+<DeleteMessage bind:message={deleting} />
+
+<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? startEdit : undefined} onDelete={data.canPost ? askDelete : undefined} />
 
 <footer class="thread__footer">
 	{#if data.canPost}

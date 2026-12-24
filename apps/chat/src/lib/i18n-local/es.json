@@ -83,5 +83,10 @@
   "Editing message": "Editando mensaje",
   "Cancel editing": "Cancelar edición",
   "Save changes": "Guardar cambios",
-  "Edit": "Editar"
+  "Edit": "Editar",
+  "Delete": "Eliminar",
+  "This message was deleted": "Este mensaje fue eliminado",
+  "Delete this message?": "¿Eliminar este mensaje?",
+  "Cancel": "Cancelar",
+  "The message was not deleted. Try again.": "No se eliminó el mensaje. Inténtalo de nuevo."
 }

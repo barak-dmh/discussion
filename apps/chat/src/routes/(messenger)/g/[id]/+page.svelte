@@ -16,6 +16,7 @@
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
 	import UnreadBadge from '$lib/components/groups/UnreadBadge.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import DeleteMessage from '$lib/components/messenger/DeleteMessage.svelte';
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import Icon from '$lib/components/messenger/Icon.svelte';
 	import MessageBubble from '$lib/components/messenger/MessageBubble.svelte';
@@ -40,6 +41,8 @@
 	let replyTo = $state<Statement | null>(null);
 	// My message whose text is in the box, being changed.
 	let editing = $state<Statement | null>(null);
+	// My message I was asked to delete: the confirm dialog is open while it is set.
+	let deleting = $state<Statement | null>(null);
 	let text = $state('');
 	let sending = $state(false);
 	let scrollEl: HTMLDivElement | undefined = $state();
@@ -272,6 +275,10 @@
 		return () => clearInterval(timer);
 	});
 
+	function askDelete(message: Statement) {
+		deleting = message;
+	}
+
 	function startEdit(message: Statement) {
 		replyTo = null;
 		editing = message;
@@ -377,6 +384,7 @@
 						onShowReactions={(message) => (reactions.shownId = message.statementId)}
 						onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
 						onEdit={mine && !pendingIds.has(row.message.statementId) ? startEdit : undefined}
+						onDelete={mine && !pendingIds.has(row.message.statementId) ? askDelete : undefined}
 						onQuoteClick={jumpTo}
 						branchHref={data.canPost && !pendingIds.has(row.message.statementId)
 							? branchPath(groupId, row.message.statementId)
@@ -406,6 +414,8 @@
 	{/if}
 </div>
 
+<DeleteMessage bind:message={deleting} />
+
 <ReactionLayer
 	{reactions}
 	{messages}
@@ -413,6 +423,7 @@
 	{names}
 	canReact={data.canReact}
 	onEdit={data.canPost ? startEdit : undefined}
+	onDelete={data.canPost ? askDelete : undefined}
 	branchHrefOf={(message) => (data.canPost ? branchPath(groupId, message.statementId) : undefined)}
 />
 

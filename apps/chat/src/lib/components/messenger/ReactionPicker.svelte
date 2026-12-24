@@ -12,6 +12,7 @@
 		text,
 		branchHref,
 		onedit,
+		ondelete,
 		onpick,
 		onclose,
 	}: {
@@ -25,6 +26,8 @@
 		branchHref?: string;
 		/** Edit this message. Given only for my own. */
 		onedit?: () => void;
+		/** Delete this message. Given only for my own. */
+		ondelete?: () => void;
 		onpick: (emoji: string) => void;
 		onclose: () => void;
 	} = $props();
@@ -96,6 +99,11 @@
 			{#if onedit}
 				<button type="button" class="picker__more" aria-label={$t('Edit')} title={$t('Edit')} onclick={onedit}>
 					<Icon name="edit" size={20} />
+				</button>
+			{/if}
+			{#if ondelete}
+				<button type="button" class="picker__more" aria-label={$t('Delete')} title={$t('Delete')} onclick={ondelete}>
+					<Icon name="trash" size={20} />
 				</button>
 			{/if}
 			{#if branchHref}

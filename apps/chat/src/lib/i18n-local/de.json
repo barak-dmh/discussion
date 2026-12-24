@@ -83,5 +83,10 @@
   "Editing message": "Nachricht bearbeiten",
   "Cancel editing": "Bearbeiten abbrechen",
   "Save changes": "Änderungen speichern",
-  "Edit": "Bearbeiten"
+  "Edit": "Bearbeiten",
+  "Delete": "Löschen",
+  "This message was deleted": "Diese Nachricht wurde gelöscht",
+  "Delete this message?": "Diese Nachricht löschen?",
+  "Cancel": "Abbrechen",
+  "The message was not deleted. Try again.": "Die Nachricht wurde nicht gelöscht. Versuche es erneut."
 }

@@ -83,5 +83,10 @@
   "Editing message": "تعديل الرسالة",
   "Cancel editing": "إلغاء التعديل",
   "Save changes": "حفظ التغييرات",
-  "Edit": "تعديل"
+  "Edit": "تعديل",
+  "Delete": "حذف",
+  "This message was deleted": "تم حذف هذه الرسالة",
+  "Delete this message?": "حذف هذه الرسالة؟",
+  "Cancel": "إلغاء",
+  "The message was not deleted. Try again.": "لم تُحذف الرسالة. حاول مرة أخرى."
 }

@@ -146,3 +146,11 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - **Server:** form action `?/edit` on both pages → `editMessage()` in `lib/server/messageEdit.ts`. It re-checks that the message belongs to the group (or one of its branches), that the caller wrote it, and that they may still post there.
 - **Data:** `statement` gets the new text; new optional field `editedAt` (ms, in `packages/shared-types`) is set, which shows a small "edited" label next to the time. `lastUpdate` is not used for this because replies and counters bump it too. If the message is the group's latest, `lastSubStatements[0]` is updated so the chat-list preview matches.
 - Quotes (`replyTo`) in other messages keep the text as it was when they were written.
+
+## 12. Deleting a message (2026-12-24)
+
+- **Who / where:** as editing: only the writer, any time, in groups and branches, not `/q`.
+- **How:** a trash button next to Edit (and in the reaction bar on touch) opens an in-app "Delete this message?" dialog (Delete / Cancel). Form action `?/delete` → `deleteMessage()` in `lib/server/messageEdit.ts`.
+- **Soft delete:** the message stays in place for everyone as a greyed "This message was deleted", with no reactions, reply, edit, delete or branch-open button. Its reply branch stays; the branch screen shows the placeholder as its top message. Deleted messages cannot be edited or deleted again (409).
+- **Data:** new optional `Statement.deletedAt` (ms; `hide` was not reused, it removes the message from the conversation entirely). The stored `statement` is emptied, and `reactions`, `editedAt` and `replyTo` are removed.
+- **Copies of the text** are wiped too: `replyTo.statement` in messages that quoted it, the group's `lastSubStatements` entry (the chat list falls back to the description), and in-app notices (`text`, `parentStatement`). A push notification that was already delivered cannot be taken back.

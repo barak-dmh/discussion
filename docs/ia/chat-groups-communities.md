@@ -155,3 +155,13 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - **Soft delete:** the message stays in place for everyone as a greyed "This message was deleted", with no reactions, reply, edit, delete or branch-open button. Its reply branch stays; the branch screen shows the placeholder as its top message. Deleted messages cannot be edited or deleted again (409).
 - **Data:** new optional `Statement.deletedAt` (ms; `hide` was not reused, it removes the message from the conversation entirely). The stored `statement` is emptied, and `reactions`, `editedAt` and `replyTo` are removed.
 - **Copies of the text** are wiped too: `replyTo.statement` in messages that quoted it, the group's `lastSubStatements` entry (the chat list falls back to the description), and in-app notices (`text`, `parentStatement`). A push notification that was already delivered cannot be taken back.
+
+## 11. Invite links and QR codes (2026-12-24)
+
+"Invite with a link or QR code" (community screen, group info) shows a QR code, the link, Share, Copy and, for admins, Reset.
+
+- `/join/[token]` shows what the link is to. One press signs in with Google when needed and joins.
+- **An invite is the approval.** It lets people straight in, also where joining needs an admin. An invite to a group joins its community and Announcements too, and approves requests that were waiting. A ban is never undone.
+- **Who gets such a link** (`canInviteDirectly`): someone who could let people in anyway. A community admin always; a member only when everything the link opens is open. Others get the plain `/c/<id>` or `/g/<id>` link, where people ask to join.
+- One link per community or group, with no end date, until an admin resets it. Then the old link and QR stop working.
+- Stored in `chatInvites/{statementId}`: written and read only by the server, because the token is the permission. The older `/invite/[token]` is for private question pages.

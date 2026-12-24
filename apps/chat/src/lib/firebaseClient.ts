@@ -11,11 +11,13 @@
  *  - `firestoreAuthed()`  — private: hands back the auth instance too, for
  *                            callers that need the identity, not just a session.
  */
+import { get } from 'svelte/store';
 import type { FirebaseApp } from 'firebase/app';
 import type { Firestore } from 'firebase/firestore';
 import type { Auth } from 'firebase/auth';
 import type { Functions } from 'firebase/functions';
 import { clearBadge } from './badge';
+import { t } from './i18n';
 import { forgetDevice } from './push';
 import { forgetScreens } from './screens';
 import { tellOtherTabs } from './session';
@@ -193,6 +195,14 @@ export async function startSession(idToken: string): Promise<boolean> {
 	tellOtherTabs();
 
 	return res.ok;
+}
+
+/** Google sign-in in a pop-up, then the server session. Throws when either fails. */
+export async function signInWithGoogle(): Promise<void> {
+	const a = await auth();
+	const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
+	const cred = await signInWithPopup(a, new GoogleAuthProvider());
+	if (!(await startSession(await cred.user.getIdToken()))) throw new Error(get(t)('Session creation failed'));
 }
 
 /** Sign out of both the client Auth SDK and the server session cookie. */

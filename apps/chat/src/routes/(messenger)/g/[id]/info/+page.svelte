@@ -46,7 +46,7 @@
 		<ListRow href={`/c/${data.community.statementId}`} title={data.community.statement} subtitle={$t('Community')}>
 			{#snippet leading()}<GroupIcon name={data.community.statement} community size={44} />{/snippet}
 		</ListRow>
-		{#if !data.isAnnouncements}<InviteLink path={`/g/${data.group.statementId}`} />{/if}
+		{#if (isMember || data.isAdmin) && !data.isAnnouncements}<InviteLink statementId={data.group.statementId} name={data.group.statement} />{/if}
 	</section>
 
 	{#if data.isAdmin && data.waiting.length > 0}

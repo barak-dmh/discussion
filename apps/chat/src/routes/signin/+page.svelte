@@ -2,7 +2,7 @@
 	import { get } from 'svelte/store';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { auth, startSession } from '$lib/firebaseClient';
+	import { signInWithGoogle } from '$lib/firebaseClient';
 	import { safeRedirectPath } from '$lib/safeRedirect';
 	import { t } from '$lib/i18n';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
@@ -22,13 +22,7 @@
 		busy = true;
 		errorMsg = '';
 		try {
-			const a = await auth();
-			const { GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
-			const cred = await signInWithPopup(a, new GoogleAuthProvider());
-			const idToken = await cred.user.getIdToken();
-
-			if (!(await startSession(idToken))) throw new Error(get(t)('Session creation failed'));
-
+			await signInWithGoogle();
 			await goto(redirectTo, { invalidateAll: true });
 		} catch (e) {
 			errorMsg = e instanceof Error ? e.message : get(t)('Sign-in failed');

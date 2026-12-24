@@ -89,3 +89,42 @@ export function parseMessageSegments(text: string): MessageSegment[] {
 
 	return segments;
 }
+
+/** An address as people type it: phones write a capital H, and many leave out https://. */
+const TYPED_ADDRESS = /(?<![\p{L}\p{N}_@./-])(?:https?:\/\/|www\.[^\s<>.]+\.)[^\s<>]+/giu;
+
+// Also Hebrew and curly quotes, and the invisible direction marks that copying can add.
+const AFTER_ADDRESS = /[.,;:!?'"\]״׳”’»…\u200e\u200f\u202a-\u202e\u2066-\u2069]$/;
+
+function withoutEnding(address: string): string {
+	let url = address;
+	for (;;) {
+		// A closing bracket belongs to the address only when it was opened there.
+		const extraBracket = url.endsWith(')') && url.split(')').length > url.split('(').length;
+		if (!extraBracket && !AFTER_ADDRESS.test(url)) return url;
+		url = url.slice(0, -1);
+	}
+}
+
+/**
+ * Splits a group message into text and links. Unlike `parseMessageSegments`, it
+ * shows every address as it is: a `[label](url)` could name one site and open
+ * another, and in a group anybody can write one.
+ */
+export function linksIn(text: string): MessageSegment[] {
+	const segments: MessageSegment[] = [];
+	let last = 0;
+
+	for (const match of text.matchAll(TYPED_ADDRESS)) {
+		const label = withoutEnding(match[0]);
+		const url = /^www\./i.test(label) ? `https://${label}` : label;
+		// "https://" alone is not an address.
+		if (!isHttpUrl(url)) continue;
+		if (match.index > last) segments.push({ type: 'text', text: text.slice(last, match.index) });
+		segments.push({ type: 'link', label, url });
+		last = match.index + label.length;
+	}
+	if (last < text.length) segments.push({ type: 'text', text: text.slice(last) });
+
+	return segments;
+}

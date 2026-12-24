@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearBadge, refreshBadge, unreadTotal } from '../badge';
+import { clearBadge, myGroupIds, refreshBadge, unreadGroups, unreadTotal } from '../badge';
 
 const setAppBadge = vi.fn(async () => {});
 const clearAppBadge = vi.fn(async () => {});
@@ -96,5 +96,19 @@ describe('app icon badge', () => {
 		vi.stubGlobal('window', { location: { pathname: '/g/g7/info' } });
 		await refreshBadge();
 		expect(asked).toEqual(['/api/unread?reading=g7', '/api/unread', '/api/unread', '/api/unread']);
+	});
+
+	it('keeps my groups for the bell, and forgets them after signing out', async () => {
+		const group = { id: 'g1', name: 'Team', isAnnouncements: false, unread: 2 };
+		vi.stubGlobal('fetch', async () => ({
+			ok: true,
+			json: async () => ({ unread: 2, groupIds: ['g1', 'g2'], groups: [group] }),
+		}));
+		await refreshBadge();
+		expect(get(unreadGroups)).toEqual([group]);
+		expect(get(myGroupIds)).toEqual(new Set(['g1', 'g2']));
+		await clearBadge();
+		expect(get(unreadGroups)).toEqual([]);
+		expect(get(myGroupIds)).toBeNull();
 	});
 });

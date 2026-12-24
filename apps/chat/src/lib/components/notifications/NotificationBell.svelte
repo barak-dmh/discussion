@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { t } from '$lib/i18n';
-	import { unreadCount } from '$lib/stores/notifications';
+	import { bellCount } from '$lib/bell';
 	import Icon from '$lib/components/messenger/Icon.svelte';
 	import NotificationCenter from './NotificationCenter.svelte';
 
@@ -27,7 +27,7 @@
 		if (event.key === 'Escape') close();
 	}
 
-	const badge = $derived($unreadCount > 99 ? '99+' : String($unreadCount));
+	const badge = $derived($bellCount > 99 ? '99+' : String($bellCount));
 </script>
 
 <svelte:window onclick={onWindowClick} onkeydown={onKey} />
@@ -37,15 +37,15 @@
 		class="icon-btn bell__btn"
 		class:bell__btn--active={open}
 		onclick={toggle}
-		aria-label={$unreadCount > 0
-			? `${$t('Notifications')} (${$unreadCount})`
+		aria-label={$bellCount > 0
+			? `${$t('Notifications')} (${$bellCount})`
 			: $t('Notifications')}
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		title={$t('Notifications')}
 	>
 		<Icon name="bell" />
-		{#if $unreadCount > 0}
+		{#if $bellCount > 0}
 			<span class="bell__badge">{badge}</span>
 		{/if}
 	</button>

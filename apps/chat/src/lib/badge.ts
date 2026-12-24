@@ -11,6 +11,18 @@ import { sessionLost } from './session';
 
 export const unreadTotal = writable(0);
 
+/** A group with messages I have not read, for the list under the bell. */
+export interface UnreadGroup {
+	id: string;
+	name: string;
+	isAnnouncements: boolean;
+	unread: number;
+}
+export const unreadGroups = writable<UnreadGroup[]>([]);
+
+/** Every group I am in; null until the server answered. */
+export const myGroupIds = writable<Set<string> | null>(null);
+
 export const isBadgeSupported = (): boolean =>
 	typeof navigator !== 'undefined' && 'setAppBadge' in navigator;
 
@@ -31,8 +43,9 @@ function unreadUrl(): string {
 	return reading ? `/api/unread?reading=${encodeURIComponent(reading)}` : '/api/unread';
 }
 
-async function show(unread: number): Promise<void> {
+async function show(unread: number, groups: UnreadGroup[] = []): Promise<void> {
 	unreadTotal.set(unread);
+	unreadGroups.set(groups);
 	if (!isBadgeSupported()) return;
 	await (unread > 0 ? navigator.setAppBadge(unread) : navigator.clearAppBadge());
 }
@@ -54,10 +67,17 @@ export async function refreshBadge(): Promise<string[] | null> {
 			return null;
 		}
 		if (!res.ok) return null;
-		const { unread, groupIds } = (await res.json()) as { unread: number; groupIds: string[] };
+		const { unread, groupIds, groups } = (await res.json()) as {
+			unread: number;
+			groupIds: string[];
+			groups?: UnreadGroup[];
+		};
 		// A slower, older answer must not overwrite a newer one. The system may
 		// refuse an icon badge; the number inside the app still counts.
-		if (request === latest) await show(unread).catch(() => {});
+		if (request === latest) {
+			myGroupIds.set(new Set(groupIds));
+			await show(unread, groups).catch(() => {});
+		}
 
 		return groupIds;
 	} catch {
@@ -68,5 +88,6 @@ export async function refreshBadge(): Promise<string[] | null> {
 /** Signing out: nobody's messages are waiting any more. */
 export async function clearBadge(): Promise<void> {
 	latest++;
+	myGroupIds.set(null);
 	await show(0).catch(() => {});
 }

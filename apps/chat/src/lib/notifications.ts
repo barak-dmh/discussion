@@ -23,6 +23,9 @@ import {
 /** How many recent notifications to keep live (matches the server list limit). */
 const LIMIT = 50;
 
+/** Older unread ones are kept too, so that the bell counts them all; its number stops at 99+. */
+const UNREAD_LIMIT = 200;
+
 /** Unread notices written after `since`, oldest first, so the newest toast stays. */
 export function newNotices(changed: NotificationType[], since: number): NotificationType[] {
 	return changed.filter((n) => n.createdAt > since && !n.read).sort((a, b) => a.createdAt - b.createdAt);
@@ -42,7 +45,7 @@ export function subscribeToNotifications(
 ): () => void {
 	if (seed && seed.length) setNotifications(seed);
 
-	let unsub: (() => void) | null = null;
+	let stops: (() => void)[] = [];
 	let cancelled = false;
 
 	(async () => {
@@ -62,13 +65,22 @@ export function subscribeToNotifications(
 			// The baseline comes from the server: offline, the first answer is the
 			// cache, maybe empty, and then every notice the server holds would look new.
 			let newest: number | null = null;
-			const stop = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+			// Which notices each of the two listeners holds: one that leaves the first
+			// list may still be in the other.
+			const recent = new Set<string>();
+			const unread = new Set<string>();
+			const stopRecent = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
 				const changed: NotificationType[] = [];
 				const removed: string[] = [];
 				for (const change of snap.docChanges()) {
 					const data = change.doc.data() as NotificationType;
-					if (change.type === 'removed') removed.push(data.notificationId);
-					else changed.push(data);
+					if (change.type === 'removed') {
+						recent.delete(data.notificationId);
+						if (!unread.has(data.notificationId)) removed.push(data.notificationId);
+					} else {
+						recent.add(data.notificationId);
+						changed.push(data);
+					}
 				}
 				upsertNotifications(changed);
 				removeNotifications(removed);
@@ -79,8 +91,35 @@ export function subscribeToNotifications(
 				for (const n of newNotices(changed, before)) onNew?.(n);
 			});
 
-			if (cancelled) stop();
-			else unsub = stop;
+			const unreadQuery = query(
+				collection(db, Collections.inAppNotifications),
+				where('userId', '==', uid),
+				where('read', '==', false),
+				limit(UNREAD_LIMIT),
+			);
+			const stopUnread = onSnapshot(
+				unreadQuery,
+				(snap) => {
+					const changed: NotificationType[] = [];
+					const removed: string[] = [];
+					for (const change of snap.docChanges()) {
+						const data = change.doc.data() as NotificationType;
+						if (change.type === 'removed') {
+							unread.delete(data.notificationId);
+							if (!recent.has(data.notificationId)) removed.push(data.notificationId);
+						} else {
+							unread.add(data.notificationId);
+							changed.push(data);
+						}
+					}
+					upsertNotifications(changed);
+					removeNotifications(removed);
+				},
+				(e) => console.error('[chat] unread notices listener failed:', e.message),
+			);
+
+			stops = [stopRecent, stopUnread];
+			if (cancelled) stops.forEach((stop) => stop());
 		} catch (e) {
 			console.error('[chat] notifications subscribe failed:', e instanceof Error ? e.message : e);
 		}
@@ -88,7 +127,7 @@ export function subscribeToNotifications(
 
 	return () => {
 		cancelled = true;
-		if (unsub) unsub();
+		stops.forEach((stop) => stop());
 	};
 }
 

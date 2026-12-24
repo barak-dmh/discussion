@@ -13,10 +13,11 @@
 	import { isAnnouncements } from '$lib/groups/model';
 	import { messageNews } from '$lib/groups/newMessages';
 	import { watchGroups } from '$lib/groups/watchGroups';
-	import { listenForPush, subscribeToNotifications } from '$lib/notifications';
+	import { noticesReadAt } from '$lib/bell';
+	import { listenForPush, markNotificationsRead, subscribeToNotifications } from '$lib/notifications';
 	import { forgetPopUpRules, mayPopUp } from '$lib/popUpRules';
 	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
-	import { dismissToastsFor, pushToast } from '$lib/stores/notifications';
+	import { dismissToastsFor, notifications, pushToast } from '$lib/stores/notifications';
 	import type { NotificationType, SimpleStatement, Statement } from '@freedi/shared-types';
 
 	let { uid, seed = [] }: { uid: string; seed?: NotificationType[] } = $props();
@@ -45,9 +46,12 @@
 	/** A toast for a new message, unless its conversation is on screen or quieted. */
 	async function announce(group: Statement, message: SimpleStatement) {
 		const targetPath = `/g/${group.statementId}`;
-		if (page.url.pathname === targetPath || !(await mayPopUp(group.statementId))) return;
+		const reading = () => page.url.pathname === targetPath && document.hasFocus();
+		if (reading() || !(await mayPopUp(group.statementId))) return;
 		// Signed out, or opened the group, while waiting for the answer.
-		if (gone || page.url.pathname === targetPath) return;
+		if (gone || reading()) return;
+		// Open behind another window: the message is there already.
+		if (page.url.pathname === targetPath) return;
 		const sender = message.creator?.displayName;
 		pushToast({
 			title: isAnnouncements(group) ? $t('Announcements') : group.statement,
@@ -60,15 +64,25 @@
 	async function announceNotice(notice: NotificationType) {
 		const { parentId, creatorName, text } = notice;
 		// The shared projects also write a notice for every group message: that one has its toast.
-		const seen = () => gone || watched.split(',').includes(parentId) || page.url.pathname.endsWith(`/${parentId}`);
+		const onScreen = () => page.url.pathname.endsWith(`/${parentId}`);
+		const seen = () => gone || watched.split(',').includes(parentId) || (onScreen() && document.hasFocus());
 		// Followed for a daily or weekly summary, or muted: it waits in the notification center.
 		if (seen() || !(await mayPopUp(parentId)) || seen()) return;
+		if (onScreen()) return;
 		pushToast({
 			title: notice.parentStatement ?? $t('New activity'),
 			body: creatorName ? `${creatorName}: ${text}` : text,
 			targetPath: notice.targetPath ?? `/q/${parentId}`,
 		});
 	}
+
+	/** Whoever has the conversation open, in the window with the focus, has read its notices. */
+	let focused = $state(false);
+	$effect(() => {
+		if (!focused) return;
+		const ids = noticesReadAt(page.url.pathname, $notifications);
+		if (ids.length > 0) untrack(() => void markNotificationsRead(ids));
+	});
 
 	function onNotice(notice: NotificationType) {
 		announcing = announcing.then(() => announceNotice(notice));
@@ -118,6 +132,7 @@
 	}
 
 	onMount(() => {
+		focused = document.hasFocus();
 		const stopList = subscribeToNotifications(uid, seed, onNotice);
 
 		// If push was already granted in a previous session, refresh the
@@ -142,4 +157,5 @@
 	});
 </script>
 
+<svelte:window onfocus={() => (focused = true)} onblur={() => (focused = false)} />
 <svelte:document onvisibilitychange={onVisible} />

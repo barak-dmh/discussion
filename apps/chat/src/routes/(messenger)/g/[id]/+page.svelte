@@ -8,6 +8,7 @@
 	import { markGroupsSeen } from '$lib/groups/markSeen';
 	import { updateScreen } from '$lib/screens';
 	import { dayChip } from '$lib/groups/dates';
+	import { eventText, eventsOf, timeline } from '$lib/groups/events';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
@@ -38,6 +39,8 @@
 	const READ_STATE_POLL_MS = 15_000;
 
 	let live = $state<Statement[] | null>(null);
+	// The group's own document, for its name and grey lines.
+	let liveGroup = $state<Statement | null>(null);
 	// Fresher than `data.readByAllUpTo` once polled; reset when the page data changes.
 	let polledReadUpTo = $state<number | null>(null);
 	let pending = $state<Statement[]>([]);
@@ -64,7 +67,8 @@
 		() => data.myVotes,
 	);
 
-	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : data.group.statement);
+	const group = $derived(liveGroup?.statementId === data.group.statementId ? liveGroup : data.group);
+	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : group.statement);
 	const isMember = $derived(
 		data.role === 'admin' || data.role === 'member' || data.role === 'statement-creator',
 	);
@@ -86,6 +90,7 @@
 	// A remembered group knows only my visit before last: wait for the fresh one.
 	const myLastRead = $derived(data.fromMemory ? 0 : data.myLastRead);
 	const rows = $derived(layoutConversation(messages, data.uid, myLastRead, loadedUpTo));
+	const items = $derived(timeline(rows, eventsOf(group)));
 	const unread = $derived(countUnread(messages, data.uid, myLastRead, loadedUpTo));
 	const readUpTo = $derived(Math.max(data.readByAllUpTo ?? 0, polledReadUpTo ?? 0) || null);
 	// My newest confirmed message that nobody has finished reading yet.
@@ -197,6 +202,18 @@
 		seenTimer = setTimeout(postSeen, SEEN_DEBOUNCE_MS);
 	}
 
+	/** Its message count, name or grey lines changed. */
+	function onGroupChange(id: string, next: Statement | undefined) {
+		reportSeen();
+		if (!next) return;
+		const stick = following && eventsOf(next).length > eventsOf(group).length;
+		liveGroup = next;
+		const { statement } = next;
+		const chatEvents = eventsOf(next);
+		updateScreen(`g/${id}`, (screen) => ({ ...screen, group: { ...screen.group, statement, chatEvents } }));
+		if (stick) scrollToEnd(true);
+	}
+
 	// Re-subscribe whenever the group or the right to read it changes: SvelteKit
 	// reuses this component between /g/<id> pages, and joining flips canRead in place.
 	const groupId = $derived(data.group.statementId);
@@ -207,6 +224,7 @@
 
 	$effect(() => {
 		live = null;
+		liveGroup = null;
 		belowSince = null;
 		pending = [];
 		replyTo = null;
@@ -233,7 +251,7 @@
 
 		// The server may count a message some time after it arrived. What was marked
 		// seen before that is one short, so mark it again when the count changes.
-		const stopCount = mayReport ? watchGroups([id], reportSeen) : undefined;
+		const stopCount = mayReport ? watchGroups([id], onGroupChange) : undefined;
 
 		return () => {
 			stop();
@@ -311,7 +329,7 @@
 	titleHref={data.canRead ? `/g/${data.group.statementId}/info` : undefined}
 >
 	{#snippet leading()}
-		<GroupIcon name={data.group.statement} announcements={data.isAnnouncements} size={40} />
+		<GroupIcon name={group.statement} announcements={data.isAnnouncements} size={40} />
 	{/snippet}
 </AppBar>
 
@@ -342,45 +360,52 @@
 		</section>
 	{:else}
 		<ol class="conversation__list" aria-live="polite">
-			{#each rows as row (row.message.statementId)}
-				{@const mine = row.message.creatorId === data.uid}
-				{#if row.newDay}
-					<li class="conversation__day"><span>{dayChip(row.message.createdAt, $lang, $t)}</span></li>
+			{#each items as item (item.id)}
+				{#if item.newDay}
+					<li class="conversation__day"><span>{dayChip(item.at, $lang, $t)}</span></li>
 				{/if}
-				{#if row.firstUnread}
-					<li class="conversation__unread">
-						<span>{unread === 1 ? $t('1 unread message') : $tp('{{count}} unread messages', { count: unread })}</span>
+				{#if item.kind === 'event'}
+					{@const line = eventText(item.event, data.uid)}
+					<li class="conversation__day conversation__event"><span>{$tp(line.key, line.params)}</span></li>
+				{:else}
+					{@const row = item.row}
+					{@const mine = row.message.creatorId === data.uid}
+					{#if row.firstUnread}
+						<li class="conversation__unread">
+							<span>{unread === 1 ? $t('1 unread message') : $tp('{{count}} unread messages', { count: unread })}</span>
+						</li>
+					{/if}
+					<li class:conversation__item--highlight={highlighted === row.message.statementId}>
+						<MessageBubble
+							message={row.message}
+							{mine}
+							firstInRun={row.firstInRun}
+							showSender
+							ticks={pendingIds.has(row.message.statementId)
+								? 'pending'
+								: ticksFor(row.message, readUpTo)}
+							quotedSenderId={row.message.replyTo ? authorOf.get(row.message.replyTo.statementId) : undefined}
+							reactions={reactions.of(row.message)}
+							onReact={data.canReact && !pendingIds.has(row.message.statementId)
+								? (message, anchor) => (reactions.target = { message, anchor })
+								: undefined}
+							onShowReactions={(message) => (reactions.shownId = message.statementId)}
+							onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
+							onEdit={mine && !pendingIds.has(row.message.statementId) ? own.startEdit : undefined}
+							onDelete={mine && !pendingIds.has(row.message.statementId) ? own.askDelete : undefined}
+							onQuoteClick={jumpTo}
+							branchHref={data.canPost && !pendingIds.has(row.message.statementId)
+								? branchPath(groupId, row.message.statementId)
+								: undefined}
+						/>
+						{#if !row.message.deletedAt}<VoteCount counts={votes.counts(row.message)} vote={votes.mine(row.message)} {mine} />{/if}
+						<BranchLink message={row.message} {mine} href={branchPath(groupId, row.message.statementId)} />
 					</li>
 				{/if}
-				<li class:conversation__item--highlight={highlighted === row.message.statementId}>
-					<MessageBubble
-						message={row.message}
-						{mine}
-						firstInRun={row.firstInRun}
-						showSender
-						ticks={pendingIds.has(row.message.statementId)
-							? 'pending'
-							: ticksFor(row.message, readUpTo)}
-						quotedSenderId={row.message.replyTo ? authorOf.get(row.message.replyTo.statementId) : undefined}
-						reactions={reactions.of(row.message)}
-						onReact={data.canReact && !pendingIds.has(row.message.statementId)
-							? (message, anchor) => (reactions.target = { message, anchor })
-							: undefined}
-						onShowReactions={(message) => (reactions.shownId = message.statementId)}
-						onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
-						onEdit={mine && !pendingIds.has(row.message.statementId) ? own.startEdit : undefined}
-						onDelete={mine && !pendingIds.has(row.message.statementId) ? own.askDelete : undefined}
-						onQuoteClick={jumpTo}
-						branchHref={data.canPost && !pendingIds.has(row.message.statementId)
-							? branchPath(groupId, row.message.statementId)
-							: undefined}
-					/>
-					{#if !row.message.deletedAt}<VoteCount counts={votes.counts(row.message)} vote={votes.mine(row.message)} {mine} />{/if}
-					<BranchLink message={row.message} {mine} href={branchPath(groupId, row.message.statementId)} />
-				</li>
-			{:else}
-				<li class="conversation__day"><span>{$t('No messages yet. Say hello.')}</span></li>
 			{/each}
+			{#if messages.length === 0}
+				<li class="conversation__day"><span>{$t('No messages yet. Say hello.')}</span></li>
+			{/if}
 		</ol>
 	{/if}
 
@@ -487,6 +512,11 @@
 			font-size: 0.78rem;
 			color: var(--text-muted);
 		}
+	}
+	.conversation__event span {
+		max-width: 85%;
+		text-align: center;
+		overflow-wrap: anywhere;
 	}
 	.conversation__unread {
 		background: color-mix(in srgb, var(--chat-chip) 55%, transparent);

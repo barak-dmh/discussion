@@ -88,6 +88,13 @@ export function isAdminRole(role: Role | undefined | null): boolean {
 	return role === Role.admin || role === Role.creator;
 }
 
+/** Admins of a group, and of the community around it, may rename it and choose its admins. */
+export function canManage(roleAtTarget: Role | undefined | null, roleAtCommunity: Role | undefined | null): boolean {
+	if (roleAtTarget === Role.banned || roleAtCommunity === Role.banned) return false;
+
+	return isAdminRole(roleAtTarget) || isAdminRole(roleAtCommunity);
+}
+
 /** The role a person gets when they press Join. */
 export function roleOnJoin(policy: JoinPolicy): Role {
 	return policy === JoinPolicy.approval ? Role.waiting : Role.member;

@@ -114,5 +114,17 @@
   "You cannot join this group": "Du kannst dieser Gruppe nicht beitreten",
   "Failed to join": "Beitritt fehlgeschlagen",
   "Message sound": "Nachrichtenton",
-  "Play a short sound for new messages while the app is open on this device": "Einen kurzen Ton für neue Nachrichten abspielen, solange die App auf diesem Gerät geöffnet ist"
+  "Play a short sound for new messages while the app is open on this device": "Einen kurzen Ton für neue Nachrichten abspielen, solange die App auf diesem Gerät geöffnet ist",
+  "Change group name": "Gruppennamen ändern",
+  "Change community name": "Community-Namen ändern",
+  "The name was not changed. Try again.": "Der Name wurde nicht geändert. Versuche es noch einmal.",
+  "The change was not saved. Try again.": "Die Änderung wurde nicht gespeichert. Versuche es noch einmal.",
+  "Community admin": "Community-Admin",
+  "Make group admin": "Zum Gruppenadmin machen",
+  "Make community admin": "Zum Community-Admin machen",
+  "Dismiss as admin": "Als Admin entfernen",
+  "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "{{name}} hat den Gruppennamen von „{{from}}“ in „{{to}}“ geändert",
+  "You changed the group name from \"{{from}}\" to \"{{to}}\"": "Du hast den Gruppennamen von „{{from}}“ in „{{to}}“ geändert",
+  "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "{{name}} hat den Community-Namen von „{{from}}“ in „{{to}}“ geändert",
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Du hast den Community-Namen von „{{from}}“ in „{{to}}“ geändert"
 }

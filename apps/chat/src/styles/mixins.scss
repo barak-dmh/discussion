@@ -29,3 +29,52 @@
 	cursor: pointer;
 	transition: background 0.2s, transform 0.15s var(--ease-spring), box-shadow 0.2s;
 }
+
+// A small question in the middle of the screen (a native <dialog>): a title,
+// maybe an error, and its buttons. The parts are named `dialog__error` and
+// `dialog__buttons`.
+@mixin small-dialog {
+	width: min(20rem, calc(100vw - 32px));
+	padding: var(--space-md);
+	border: none;
+	border-radius: 12px;
+	background: var(--chat-bar);
+	color: var(--text-body);
+	box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+
+	&::backdrop {
+		background: rgba(0, 0, 0, 0.4);
+	}
+	h2 {
+		margin: 0 0 var(--space-md);
+		font-size: 1.05rem;
+		overflow-wrap: anywhere;
+	}
+	.dialog__error {
+		margin: 0 0 var(--space-sm);
+		color: var(--critique);
+	}
+	.dialog__buttons {
+		display: flex;
+		justify-content: flex-end;
+		gap: var(--space-sm);
+
+		button {
+			padding: 8px 16px;
+			border: none;
+			border-radius: 18px;
+			background: none;
+			font: inherit;
+			font-weight: 600;
+			color: var(--chat-unread);
+			cursor: pointer;
+
+			&:focus-visible {
+				outline: 2px solid var(--chat-unread);
+			}
+			&:disabled {
+				opacity: 0.5;
+			}
+		}
+	}
+}

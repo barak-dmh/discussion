@@ -2,9 +2,12 @@
 	import { enhance } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
 	import { t, tp } from '$lib/i18n';
+	import { isAdminRole } from '$lib/groups/model';
 	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
 	import InviteLink from '$lib/components/groups/InviteLink.svelte';
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
+	import MemberList from '$lib/components/groups/MemberList.svelte';
+	import RenameContainer from '$lib/components/groups/RenameContainer.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import ListRow from '$lib/components/messenger/ListRow.svelte';
 	import RowButton from '$lib/components/messenger/RowButton.svelte';
@@ -15,6 +18,7 @@
 		role === 'admin' || role === 'member' || role === 'statement-creator';
 
 	const isMember = $derived(isActive(data.role));
+	const isAdmin = $derived(isAdminRole(data.role));
 	const memberCount = $derived(
 		data.memberCount === 1 ? $t('1 member') : $tp('{{count}} members', { count: data.memberCount }),
 	);
@@ -121,7 +125,19 @@
 		{/if}
 
 		<section class="community__card">
+			<MemberList
+				members={data.members}
+				title={memberCount}
+				uid={data.uid}
+				creatorId={data.community.creatorId}
+				canManage={isAdmin}
+				community
+			/>
+		</section>
+
+		<section class="community__card">
 			<InviteLink statementId={data.community.statementId} name={data.community.statement} />
+			{#if isAdmin}<RenameContainer name={data.community.statement} community />{/if}
 			<form method="POST" action="?/leave">
 				<RowButton icon="exit" label={$t('Exit community')} danger submit />
 			</form>

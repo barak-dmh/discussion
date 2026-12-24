@@ -13,6 +13,7 @@
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import BranchFollowBell from '$lib/components/messenger/BranchFollowBell.svelte';
 	import { OwnMessageActions } from '$lib/groups/ownMessageActions.svelte';
 	import DeleteMessage from '$lib/components/messenger/DeleteMessage.svelte';
 	import Composer from '$lib/components/messenger/Composer.svelte';
@@ -140,7 +141,9 @@
 	/>
 {/snippet}
 
-<AppBar title={$t('Replies to the message')} subtitle={root.deletedAt ? $t('This message was deleted') : root.statement} backHref={`/g/${groupId}`} />
+<AppBar title={$t('Replies to the message')} subtitle={root.deletedAt ? $t('This message was deleted') : root.statement} backHref={`/g/${groupId}`}>
+	{#snippet actions()}<BranchFollowBell {groupId} messageId={rootId} />{/snippet}
+</AppBar>
 
 <div class="thread" bind:this={scrollEl} onscroll={onScroll}>
 	{#if form && 'error' in form && form.error}

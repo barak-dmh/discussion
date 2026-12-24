@@ -79,5 +79,15 @@
   "{{count}} replies": "{{count}} ردود",
   "Replies to the message": "الردود على الرسالة",
   "No replies yet. Write the first one.": "لا توجد ردود بعد. اكتب الأول.",
-  "Pick a chat to start": "اختر محادثة للبدء"
+  "Pick a chat to start": "اختر محادثة للبدء",
+  "edited": "معدّلة",
+  "Editing message": "تعديل الرسالة",
+  "Cancel editing": "إلغاء التعديل",
+  "Save changes": "حفظ التغييرات",
+  "Edit": "تعديل",
+  "Delete": "حذف",
+  "This message was deleted": "تم حذف هذه الرسالة",
+  "Delete this message?": "حذف هذه الرسالة؟",
+  "Cancel": "إلغاء",
+  "The message was not deleted. Try again.": "لم تُحذف الرسالة. حاول مرة أخرى."
 }

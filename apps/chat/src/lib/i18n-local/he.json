@@ -79,5 +79,15 @@
   "{{count}} replies": "{{count}} תגובות",
   "Replies to the message": "תגובות להודעה",
   "No replies yet. Write the first one.": "אין עדיין תגובות. אפשר לכתוב את הראשונה.",
-  "Pick a chat to start": "בחרו צ'אט כדי להתחיל"
+  "Pick a chat to start": "בחרו צ'אט כדי להתחיל",
+  "edited": "נערכה",
+  "Editing message": "עריכת הודעה",
+  "Cancel editing": "ביטול העריכה",
+  "Save changes": "שמירת השינויים",
+  "Edit": "עריכה",
+  "Delete": "מחיקה",
+  "This message was deleted": "ההודעה נמחקה",
+  "Delete this message?": "למחוק את ההודעה?",
+  "Cancel": "ביטול",
+  "The message was not deleted. Try again.": "ההודעה לא נמחקה. נסו שוב."
 }

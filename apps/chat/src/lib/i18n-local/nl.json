@@ -79,5 +79,15 @@
   "{{count}} replies": "{{count}} antwoorden",
   "Replies to the message": "Antwoorden op het bericht",
   "No replies yet. Write the first one.": "Nog geen antwoorden. Schrijf het eerste.",
-  "Pick a chat to start": "Kies een chat om te beginnen"
+  "Pick a chat to start": "Kies een chat om te beginnen",
+  "edited": "bewerkt",
+  "Editing message": "Bericht bewerken",
+  "Cancel editing": "Bewerken annuleren",
+  "Save changes": "Wijzigingen opslaan",
+  "Edit": "Bewerken",
+  "Delete": "Verwijderen",
+  "This message was deleted": "Dit bericht is verwijderd",
+  "Delete this message?": "Dit bericht verwijderen?",
+  "Cancel": "Annuleren",
+  "The message was not deleted. Try again.": "Het bericht is niet verwijderd. Probeer het opnieuw."
 }

@@ -9,11 +9,14 @@
 	let {
 		text = $bindable(''),
 		replyTo = $bindable(null),
+		editing = $bindable(null),
 		disabled = false,
 		inputEl = $bindable(),
 	}: {
 		text?: string;
 		replyTo?: Statement | null;
+		/** My own message whose text is in the box: Save changes it instead of sending a new one. */
+		editing?: Statement | null;
 		disabled?: boolean;
 		inputEl?: HTMLTextAreaElement;
 	} = $props();
@@ -25,7 +28,18 @@
 		if (window.matchMedia('(hover: none)').matches) emojiOpen = false;
 	}
 
+	function cancelEdit() {
+		editing = null;
+		text = '';
+	}
+
 	function onKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && editing) {
+			e.preventDefault();
+			cancelEdit();
+
+			return;
+		}
 		// Enter sends on a keyboard; on touch devices Enter adds a line, as in WhatsApp.
 		const touch = window.matchMedia('(hover: none)').matches;
 		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) {
@@ -42,7 +56,18 @@
 {/if}
 <div class="composer">
 	<div class="composer__field">
-		{#if replyTo}
+		{#if editing}
+			<div class="composer__reply composer__edit">
+				<span class="composer__reply-body">
+					<span class="composer__reply-name">{$t('Editing message')}</span>
+					<span class="composer__reply-text">{editing.statement}</span>
+				</span>
+				<button type="button" onclick={cancelEdit} aria-label={$t('Cancel editing')}>
+					<Icon name="close" size={18} />
+				</button>
+			</div>
+			<input type="hidden" name="messageId" value={editing.statementId} />
+		{:else if replyTo}
 			<div class="composer__reply" style:--quoted={`var(--sender-${senderColour(replyTo.creatorId)})`}>
 				<span class="composer__reply-body">
 					<span class="composer__reply-name">{replyTo.creator?.displayName}</span>
@@ -81,8 +106,8 @@
 		></textarea>
 		</div>
 	</div>
-	<button class="composer__send" disabled={disabled || !text.trim()} aria-label={$t('Send')}>
-		<Icon name="send" size={22} flipInRtl filled />
+	<button class="composer__send" disabled={disabled || !text.trim()} aria-label={editing ? $t('Save changes') : $t('Send')}>
+		<Icon name={editing ? 'check' : 'send'} size={22} flipInRtl={!editing} filled={!editing} />
 	</button>
 </div>
 
@@ -165,6 +190,9 @@
 			color: var(--text-muted);
 			cursor: pointer;
 		}
+	}
+	.composer__edit {
+		--quoted: var(--chat-unread);
 	}
 	.composer__reply-body {
 		flex: 1;

@@ -19,6 +19,8 @@
 		onReact,
 		onShowReactions,
 		onReply,
+		onEdit,
+		onDelete,
 		onQuoteClick,
 		branchHref,
 	}: {
@@ -35,6 +37,10 @@
 		onReact?: (message: Statement, bubble: DOMRect) => void;
 		onShowReactions?: (message: Statement) => void;
 		onReply?: (message: Statement) => void;
+		/** Puts my own message back in the box to change it. Missing on other people's. */
+		onEdit?: (message: Statement) => void;
+		/** Asks to delete my own message. Missing on other people's. */
+		onDelete?: (message: Statement) => void;
 		onQuoteClick?: (statementId: string) => void;
 		/** Opens the replies to this message. Missing when I may not reply there. */
 		branchHref?: string;
@@ -55,6 +61,9 @@
 	const summary = $derived(summarize(reactions));
 
 	const time = $derived(clockTime(message.createdAt, $lang));
+	const edited = $derived(Boolean(message.editedAt));
+	// Deleted: the bubble stays in place, but nothing can be done with it.
+	const gone = $derived(Boolean(message.deletedAt));
 	// `dir="auto"` text that runs against the page puts its last line's free end on
 	// the other side, so the time gets a line of its own instead of a reserved gap.
 	const against = $derived.by(() => {
@@ -76,14 +85,14 @@
 		if (e.pointerType === 'mouse') return;
 		clearTimeout(pressTimer);
 		// Holding a finger on the bubble opens the reactions.
-		if (onReact && bubbleEl.contains(e.target as Node)) {
+		if (!gone && onReact && bubbleEl.contains(e.target as Node)) {
 			pressTimer = setTimeout(() => {
 				tracking = false;
 				dx = 0;
 				react();
 			}, LONG_PRESS_MS);
 		}
-		tracking = Boolean(onReply);
+		tracking = Boolean(onReply) && !gone;
 		startX = e.clientX;
 		startY = e.clientY;
 	}
@@ -107,7 +116,7 @@
 	}
 	/** Android opens its own menu on a long press, right over ours. */
 	function onContextMenu(e: Event) {
-		if (onReact && window.matchMedia('(hover: none)').matches) e.preventDefault();
+		if (!gone && onReact && window.matchMedia('(hover: none)').matches) e.preventDefault();
 	}
 
 	$effect(() => () => clearTimeout(pressTimer));
@@ -119,11 +128,12 @@
 	class:msg--mine={mine}
 	class:msg--first={firstInRun}
 	class:msg--against={against}
-	class:msg--reacted={summary.total > 0}
-	class:msg--can-react={Boolean(onReact)}
+	class:msg--reacted={summary.total > 0 && !gone}
+	class:msg--can-react={Boolean(onReact) && !gone}
+	class:msg--gone={gone}
 	id={`m-${message.statementId}`}
 	style:--swipe={`${dx}px`}
-	style:--time-chars={time.length}
+	style:--time-chars={time.length + (edited ? $t('edited').length + 1 : 0)}
 	style:--sender={`var(--sender-${colour})`}
 	style:--quoted={`var(--sender-${replyColour})`}
 	onpointerdown={onPointerDown}
@@ -145,16 +155,17 @@
 			<span class="msg__sender">{message.creator?.displayName}</span>
 		{/if}
 
-		{#if message.replyTo}
+		{#if message.replyTo && !gone}
 			<button type="button" class="msg__quote" onclick={() => onQuoteClick?.(message.replyTo!.statementId)}>
 				<span class="msg__quote-name">{message.replyTo.creatorDisplayName}</span>
-				<span class="msg__quote-text">{message.replyTo.statement}</span>
+				<span class="msg__quote-text">{message.replyTo.statement || $t('This message was deleted')}</span>
 			</button>
 		{/if}
 
-		<span class="msg__text" dir={dirFor(message.statement)}>{message.statement}<span class="msg__spacer" aria-hidden="true"></span></span>
+		<span class="msg__text" dir={gone ? undefined : dirFor(message.statement)}>{gone ? $t('This message was deleted') : message.statement}<span class="msg__spacer" aria-hidden="true"></span></span>
 
 		<span class="msg__meta">
+			{#if edited && !gone}<span class="msg__edited">{$t('edited')}</span>{/if}
 			<time datetime={new Date(message.createdAt).toISOString()}>{time}</time>
 			{#if mine && ticks}
 				<span class="msg__ticks msg__ticks--{ticks}" aria-label={ticks === 'read' ? $t('Read') : ticks === 'sent' ? $t('Sent') : $t('Sending')}>
@@ -163,7 +174,7 @@
 			{/if}
 		</span>
 
-		{#if summary.total > 0}
+		{#if summary.total > 0 && !gone}
 			<button
 				type="button"
 				class="msg__reactions"
@@ -175,17 +186,27 @@
 		{/if}
 	</div>
 
-	{#if onReact}
+	{#if !gone && onReact}
 		<button type="button" class="msg__reply" onclick={react} aria-label={$t('React')} title={$t('React')} aria-haspopup="dialog">
 			<Icon name="smile" size={18} />
 		</button>
 	{/if}
-	{#if onReply}
+	{#if !gone && onReply}
 		<button type="button" class="msg__reply" onclick={() => onReply(message)} aria-label={$t('Reply')} title={$t('Reply')}>
 			<Icon name="reply" size={18} flipInRtl />
 		</button>
 	{/if}
-	{#if branchHref}
+	{#if !gone && onEdit}
+		<button type="button" class="msg__reply" onclick={() => onEdit(message)} aria-label={$t('Edit')} title={$t('Edit')}>
+			<Icon name="edit" size={18} />
+		</button>
+	{/if}
+	{#if !gone && onDelete}
+		<button type="button" class="msg__reply" onclick={() => onDelete(message)} aria-label={$t('Delete')} title={$t('Delete')}>
+			<Icon name="trash" size={18} />
+		</button>
+	{/if}
+	{#if !gone && branchHref}
 		<a class="msg__reply" href={branchHref} aria-label={$t('Reply in branch')} title={$t('Reply in branch')}>
 			<Icon name="branch" size={18} flipInRtl />
 		</a>
@@ -332,6 +353,10 @@
 		line-clamp: 3;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+	.msg--gone .msg__text {
+		font-style: italic;
+		color: var(--text-muted);
 	}
 	.msg__text {
 		white-space: pre-wrap;

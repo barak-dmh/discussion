@@ -13,6 +13,8 @@
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import { OwnMessageActions } from '$lib/groups/ownMessageActions.svelte';
+	import DeleteMessage from '$lib/components/messenger/DeleteMessage.svelte';
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import MessageBubble from '$lib/components/messenger/MessageBubble.svelte';
 	import ReactionLayer from '$lib/components/messenger/ReactionLayer.svelte';
@@ -29,6 +31,11 @@
 	let sending = $state(false);
 	let scrollEl: HTMLDivElement | undefined = $state();
 	let inputEl: HTMLTextAreaElement | undefined = $state();
+	const own = new OwnMessageActions({
+		setText: (value) => (text = value),
+		clearReply: () => (replyTo = null),
+		focus: () => inputEl?.focus(),
+	});
 
 	const groupId = $derived(data.group.statementId);
 	const rootId = $derived(data.root.statementId);
@@ -76,6 +83,7 @@
 		liveRoot = null;
 		pending = [];
 		replyTo = null;
+		own.reset();
 		reactions.reset();
 		following = true;
 		scrollToEnd();
@@ -98,6 +106,7 @@
 	});
 
 	function startReply(message: Statement) {
+		own.cancelEdit();
 		replyTo = message;
 		inputEl?.focus();
 	}
@@ -125,11 +134,13 @@
 		onReact={data.canReact && !waiting ? (target, anchor) => (reactions.target = { message: target, anchor }) : undefined}
 		onShowReactions={(target) => (reactions.shownId = target.statementId)}
 		onReply={waiting ? undefined : onReply}
+		onEdit={data.canPost && !waiting && message.creatorId === data.uid ? own.startEdit : undefined}
+		onDelete={data.canPost && !waiting && message.creatorId === data.uid ? own.askDelete : undefined}
 		onQuoteClick={jumpTo}
 	/>
 {/snippet}
 
-<AppBar title={$t('Replies to the message')} subtitle={root.statement} backHref={`/g/${groupId}`} />
+<AppBar title={$t('Replies to the message')} subtitle={root.deletedAt ? $t('This message was deleted') : root.statement} backHref={`/g/${groupId}`} />
 
 <div class="thread" bind:this={scrollEl} onscroll={onScroll}>
 	{#if form && 'error' in form && form.error}
@@ -153,14 +164,18 @@
 	</ol>
 </div>
 
-<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} />
+<DeleteMessage bind:message={own.deleting} />
+
+<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? own.startEdit : undefined} onDelete={data.canPost ? own.askDelete : undefined} />
 
 <footer class="thread__footer">
 	{#if data.canPost}
 		<form
 			method="POST"
-			action="?/send"
+			action={own.editing ? '?/edit' : '?/send'}
 			use:enhance={({ formData }) => {
+				const saveEdit = own.saveEdit();
+				if (saveEdit) return saveEdit;
 				const mine = pendingMessage(root, String(formData.get('text') ?? '').trim(), data.uid, replyTo);
 				pending = [...pending, mine];
 				text = '';
@@ -179,7 +194,7 @@
 				};
 			}}
 		>
-			<Composer bind:text bind:replyTo bind:inputEl disabled={sending} />
+			<Composer bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
 		</form>
 	{:else if data.isAnnouncements}
 		<p class="thread__note">{$t('Only admins can send messages')}</p>

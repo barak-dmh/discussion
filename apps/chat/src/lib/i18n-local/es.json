@@ -79,5 +79,15 @@
   "{{count}} replies": "{{count}} respuestas",
   "Replies to the message": "Respuestas al mensaje",
   "No replies yet. Write the first one.": "Aún no hay respuestas. Escribe la primera.",
-  "Pick a chat to start": "Elige un chat para empezar"
+  "Pick a chat to start": "Elige un chat para empezar",
+  "edited": "editado",
+  "Editing message": "Editando mensaje",
+  "Cancel editing": "Cancelar edición",
+  "Save changes": "Guardar cambios",
+  "Edit": "Editar",
+  "Delete": "Eliminar",
+  "This message was deleted": "Este mensaje fue eliminado",
+  "Delete this message?": "¿Eliminar este mensaje?",
+  "Cancel": "Cancelar",
+  "The message was not deleted. Try again.": "No se eliminó el mensaje. Inténtalo de nuevo."
 }

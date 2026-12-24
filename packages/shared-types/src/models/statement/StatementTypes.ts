@@ -114,6 +114,7 @@ export const StatementSchema = object({
 	), // the last message in the statement
 	lastSubStatements: optional(array(SimpleStatementSchema)), // the last sub-statements of the statement
 	lastUpdate: number(), // the last update of the statement
+	editedAt: optional(number()), // chat: when the writer last changed the text of a message (ms). Absent = never edited. lastUpdate can't tell, other things bump it too
 	lastChildUpdate: optional(number()), // the last update of the last child of the statement
 	createdAt: number(), // the creation date of the statement
 	pro: optional(number()), // the number of supporters of the statement

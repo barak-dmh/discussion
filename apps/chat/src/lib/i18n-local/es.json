@@ -78,5 +78,10 @@
   "1 reply": "1 respuesta",
   "{{count}} replies": "{{count}} respuestas",
   "Replies to the message": "Respuestas al mensaje",
-  "No replies yet. Write the first one.": "Aún no hay respuestas. Escribe la primera."
+  "No replies yet. Write the first one.": "Aún no hay respuestas. Escribe la primera.",
+  "edited": "editado",
+  "Editing message": "Editando mensaje",
+  "Cancel editing": "Cancelar edición",
+  "Save changes": "Guardar cambios",
+  "Edit": "Editar"
 }

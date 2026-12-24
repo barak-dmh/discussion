@@ -11,6 +11,7 @@
 		mine,
 		text,
 		branchHref,
+		onedit,
 		onpick,
 		onclose,
 	}: {
@@ -22,6 +23,8 @@
 		text: string;
 		/** Opens the replies to this message. Missing when I may not reply there. */
 		branchHref?: string;
+		/** Edit this message. Given only for my own. */
+		onedit?: () => void;
 		onpick: (emoji: string) => void;
 		onclose: () => void;
 	} = $props();
@@ -90,6 +93,11 @@
 			<button type="button" class="picker__more" aria-label={$t('Copy')} title={$t('Copy')} onclick={copy}>
 				<Icon name="copy" size={20} />
 			</button>
+			{#if onedit}
+				<button type="button" class="picker__more" aria-label={$t('Edit')} title={$t('Edit')} onclick={onedit}>
+					<Icon name="edit" size={20} />
+				</button>
+			{/if}
 			{#if branchHref}
 				<a class="picker__more" href={branchHref} aria-label={$t('Reply in branch')} title={$t('Reply in branch')}>
 					<Icon name="branch" size={20} flipInRtl />

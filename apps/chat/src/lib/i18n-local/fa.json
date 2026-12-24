@@ -78,5 +78,10 @@
   "1 reply": "یک پاسخ",
   "{{count}} replies": "{{count}} پاسخ",
   "Replies to the message": "پاسخ‌ها به پیام",
-  "No replies yet. Write the first one.": "هنوز پاسخی نیست. اولین پاسخ را بنویسید."
+  "No replies yet. Write the first one.": "هنوز پاسخی نیست. اولین پاسخ را بنویسید.",
+  "edited": "ویرایش‌شده",
+  "Editing message": "ویرایش پیام",
+  "Cancel editing": "لغو ویرایش",
+  "Save changes": "ذخیرهٔ تغییرات",
+  "Edit": "ویرایش"
 }

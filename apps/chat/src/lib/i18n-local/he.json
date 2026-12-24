@@ -78,5 +78,10 @@
   "1 reply": "תגובה אחת",
   "{{count}} replies": "{{count}} תגובות",
   "Replies to the message": "תגובות להודעה",
-  "No replies yet. Write the first one.": "אין עדיין תגובות. אפשר לכתוב את הראשונה."
+  "No replies yet. Write the first one.": "אין עדיין תגובות. אפשר לכתוב את הראשונה.",
+  "edited": "נערכה",
+  "Editing message": "עריכת הודעה",
+  "Cancel editing": "ביטול העריכה",
+  "Save changes": "שמירת השינויים",
+  "Edit": "עריכה"
 }

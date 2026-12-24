@@ -25,6 +25,8 @@
 	let liveRoot = $state<Statement | null>(null);
 	let pending = $state<Statement[]>([]);
 	let replyTo = $state<Statement | null>(null);
+	// My message whose text is in the box, being changed.
+	let editing = $state<Statement | null>(null);
 	let text = $state('');
 	let sending = $state(false);
 	let scrollEl: HTMLDivElement | undefined = $state();
@@ -76,6 +78,7 @@
 		liveRoot = null;
 		pending = [];
 		replyTo = null;
+		editing = null;
 		reactions.reset();
 		following = true;
 		scrollToEnd();
@@ -97,7 +100,18 @@
 		};
 	});
 
+	function startEdit(message: Statement) {
+		replyTo = null;
+		editing = message;
+		text = message.statement;
+		inputEl?.focus();
+	}
+
 	function startReply(message: Statement) {
+		if (editing) {
+			editing = null;
+			text = '';
+		}
 		replyTo = message;
 		inputEl?.focus();
 	}
@@ -125,6 +139,7 @@
 		onReact={data.canReact && !waiting ? (target, anchor) => (reactions.target = { message: target, anchor }) : undefined}
 		onShowReactions={(target) => (reactions.shownId = target.statementId)}
 		onReply={waiting ? undefined : onReply}
+		onEdit={data.canPost && !waiting && message.creatorId === data.uid ? startEdit : undefined}
 		onQuoteClick={jumpTo}
 	/>
 {/snippet}
@@ -153,14 +168,26 @@
 	</ol>
 </div>
 
-<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} />
+<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? startEdit : undefined} />
 
 <footer class="thread__footer">
 	{#if data.canPost}
 		<form
 			method="POST"
-			action="?/send"
+			action={editing ? '?/edit' : '?/send'}
 			use:enhance={({ formData }) => {
+				if (editing) {
+					sending = true;
+
+					return async ({ result, update }) => {
+					sending = false;
+					if (result.type === 'success') {
+						editing = null;
+						text = '';
+					}
+					await update({ reset: false });
+					};
+				}
 				const mine = pendingMessage(root, String(formData.get('text') ?? '').trim(), data.uid, replyTo);
 				pending = [...pending, mine];
 				text = '';
@@ -179,7 +206,7 @@
 				};
 			}}
 		>
-			<Composer bind:text bind:replyTo bind:inputEl disabled={sending} />
+			<Composer bind:text bind:replyTo bind:editing bind:inputEl disabled={sending} />
 		</form>
 	{:else if data.isAnnouncements}
 		<p class="thread__note">{$t('Only admins can send messages')}</p>

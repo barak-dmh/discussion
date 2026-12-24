@@ -19,6 +19,7 @@
 		onReact,
 		onShowReactions,
 		onReply,
+		onEdit,
 		onQuoteClick,
 		branchHref,
 	}: {
@@ -35,6 +36,8 @@
 		onReact?: (message: Statement, bubble: DOMRect) => void;
 		onShowReactions?: (message: Statement) => void;
 		onReply?: (message: Statement) => void;
+		/** Puts my own message back in the box to change it. Missing on other people's. */
+		onEdit?: (message: Statement) => void;
 		onQuoteClick?: (statementId: string) => void;
 		/** Opens the replies to this message. Missing when I may not reply there. */
 		branchHref?: string;
@@ -55,6 +58,7 @@
 	const summary = $derived(summarize(reactions));
 
 	const time = $derived(clockTime(message.createdAt, $lang));
+	const edited = $derived(Boolean(message.editedAt));
 	// `dir="auto"` text that runs against the page puts its last line's free end on
 	// the other side, so the time gets a line of its own instead of a reserved gap.
 	const against = $derived.by(() => {
@@ -123,7 +127,7 @@
 	class:msg--can-react={Boolean(onReact)}
 	id={`m-${message.statementId}`}
 	style:--swipe={`${dx}px`}
-	style:--time-chars={time.length}
+	style:--time-chars={time.length + (edited ? $t('edited').length + 1 : 0)}
 	style:--sender={`var(--sender-${colour})`}
 	style:--quoted={`var(--sender-${replyColour})`}
 	onpointerdown={onPointerDown}
@@ -155,6 +159,7 @@
 		<span class="msg__text" dir={dirFor(message.statement)}>{message.statement}<span class="msg__spacer" aria-hidden="true"></span></span>
 
 		<span class="msg__meta">
+			{#if edited}<span class="msg__edited">{$t('edited')}</span>{/if}
 			<time datetime={new Date(message.createdAt).toISOString()}>{time}</time>
 			{#if mine && ticks}
 				<span class="msg__ticks msg__ticks--{ticks}" aria-label={ticks === 'read' ? $t('Read') : ticks === 'sent' ? $t('Sent') : $t('Sending')}>
@@ -183,6 +188,11 @@
 	{#if onReply}
 		<button type="button" class="msg__reply" onclick={() => onReply(message)} aria-label={$t('Reply')} title={$t('Reply')}>
 			<Icon name="reply" size={18} flipInRtl />
+		</button>
+	{/if}
+	{#if onEdit}
+		<button type="button" class="msg__reply" onclick={() => onEdit(message)} aria-label={$t('Edit')} title={$t('Edit')}>
+			<Icon name="edit" size={18} />
 		</button>
 	{/if}
 	{#if branchHref}

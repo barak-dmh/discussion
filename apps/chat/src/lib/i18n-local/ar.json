@@ -78,5 +78,10 @@
   "1 reply": "رد واحد",
   "{{count}} replies": "{{count}} ردود",
   "Replies to the message": "الردود على الرسالة",
-  "No replies yet. Write the first one.": "لا توجد ردود بعد. اكتب الأول."
+  "No replies yet. Write the first one.": "لا توجد ردود بعد. اكتب الأول.",
+  "edited": "معدّلة",
+  "Editing message": "تعديل الرسالة",
+  "Cancel editing": "إلغاء التعديل",
+  "Save changes": "حفظ التغييرات",
+  "Edit": "تعديل"
 }

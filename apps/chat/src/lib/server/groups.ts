@@ -232,7 +232,8 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 		canCreateGroup: canCreateGroup(role),
 		groups,
 		waiting: isAdminRole(role) ? waiting : [],
-		members: sortMembers(active, uid),
+		// When each person last read is nobody else's business here.
+		members: sortMembers(active, uid).map((member) => ({ ...member, lastRead: 0 })),
 		memberCount: active.length,
 	};
 }

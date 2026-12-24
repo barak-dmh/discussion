@@ -206,7 +206,7 @@
 	function onGroupChange(id: string, next: Statement | undefined) {
 		reportSeen();
 		if (!next) return;
-		const stick = following && eventsOf(next).length > eventsOf(group).length;
+		const stick = following && eventsOf(next).at(-1)?.id !== eventsOf(group).at(-1)?.id;
 		liveGroup = next;
 		const { statement } = next;
 		const chatEvents = eventsOf(next);

@@ -3,7 +3,7 @@
  * admin. Like every write: admin SDK, with the permission checked here.
  */
 import { error } from '@sveltejs/kit';
-import { Collections, Role, getRandomUID } from '@freedi/shared-types';
+import { Collections, Role, StatementType, getRandomUID } from '@freedi/shared-types';
 import type { Statement, StatementSubscription } from '@freedi/shared-types';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
@@ -21,6 +21,9 @@ import {
 	subscriptionIdOf,
 } from '$lib/groups/model';
 import type { SessionUser } from './writeActions';
+
+/** `chosenAdmin`: someone made this person an admin of this very group. This app's own field. */
+type Membership = StatementSubscription & { chosenAdmin?: boolean };
 
 const statementRef = (id: string) => adminDb.collection(Collections.statements).doc(id);
 const subscriptionRef = (uid: string, id: string) =>
@@ -83,18 +86,48 @@ export async function setAdmin(
 	const role = admin ? Role.admin : Role.member;
 	// The Announcements member list shows who the community's admins are.
 	const refs = [subscriptionRef(memberId, statementId)];
-	if (isCommunity(target)) refs.push(subscriptionRef(memberId, announcementsIdOf(statementId)));
+	const community = isCommunity(target);
+	if (community) refs.push(subscriptionRef(memberId, announcementsIdOf(statementId)));
+	const communityId = community ? statementId : target.parentId;
+	const inCommunity = adminDb
+		.collection(Collections.statementsSubscribe)
+		.where('userId', '==', memberId)
+		.where('topParentId', '==', statementId)
+		.where('statementType', '==', StatementType.group);
 
 	await adminDb.runTransaction(async (tx) => {
+		// Asked again here: another admin may be dismissing me at this very moment.
+		const [here, above] = await Promise.all(
+			[statementId, communityId].map(
+				async (id) => ((await tx.get(subscriptionRef(user.uid, id))).data() as StatementSubscription | undefined)?.role,
+			),
+		);
+		if (!canManage(here, above)) throw error(403, 'Only admins can do this');
+
 		const [own, ...others] = await Promise.all(
 			refs.map(async (ref) => ({ ref, sub: (await tx.get(ref)).data() as StatementSubscription | undefined })),
 		);
 		// Someone waiting or banned must not get in this way.
 		if (!isActiveRole(own.sub?.role)) throw error(404, 'Not a member');
 
-		for (const { ref, sub } of [own, ...others]) {
+		// Freedi's functions copy a community's admins into every new group, as
+		// admins there. Dismissed from the community, they must lose those copies
+		// too. They stay admins of groups they made or were chosen for.
+		const copies =
+			community && !admin
+				? (await tx.get(inCommunity)).docs
+						.map((doc) => ({ ref: doc.ref, sub: doc.data() as Membership }))
+						.filter(
+							({ ref, sub }) =>
+								!sub.chosenAdmin &&
+								sub.statement?.creatorId !== memberId &&
+								refs.every((r) => r.path !== ref.path),
+						)
+				: [];
+
+		for (const { ref, sub } of [own, ...others, ...copies]) {
 			if (!isActiveRole(sub?.role) || isAdminRole(sub?.role) === admin) continue;
-			tx.update(ref, { role, lastUpdate: Date.now() });
+			tx.update(ref, { role, lastUpdate: Date.now(), chosenAdmin: admin });
 		}
 	});
 }

@@ -5,7 +5,23 @@ const { docs } = vi.hoisted(() => ({ docs: new Map<string, Record<string, unknow
 interface Ref {
 	path: string;
 }
-const read = async (ref: Ref) => ({ data: () => docs.get(ref.path) });
+type Filter = [field: string, value: unknown];
+interface Query {
+	filters: Filter[];
+	where: (field: string, op: string, value: unknown) => Query;
+}
+const query = (filters: Filter[]): Query => ({
+	filters,
+	where: (field, _op, value) => query([...filters, [field, value]]),
+});
+const read = async (from: Ref | Query) =>
+	'path' in from
+		? { data: () => docs.get(from.path) }
+		: {
+				docs: [...docs]
+					.filter(([, data]) => from.filters.every(([field, value]) => data[field] === value))
+					.map(([path, data]) => ({ ref: { path }, data: () => data })),
+			};
 
 vi.mock('../conversation', () => ({ getStatement: async (id: string) => docs.get(`statements/${id}`) ?? null }));
 vi.mock('../groups', () => ({
@@ -21,7 +37,7 @@ vi.mock('../groupWrites', () => ({
 }));
 vi.mock('../firebaseAdmin', () => ({
 	adminDb: {
-		collection: (name: string) => ({ doc: (id: string) => ({ path: `${name}/${id}` }) }),
+		collection: (name: string) => ({ ...query([]), doc: (id: string) => ({ path: `${name}/${id}` }) }),
 		runTransaction: async (run: (tx: unknown) => Promise<void>) =>
 			run({
 				get: read,
@@ -95,6 +111,34 @@ describe('setAdmin', () => {
 	it('keeps Announcements in step with the community', async () => {
 		await setAdmin(as('boss'), 'c', 'noa', true);
 		expect([roleOf('noa', 'c'), roleOf('noa', 'c--announcements'), roleOf('noa', 'g')]).toEqual(['admin', 'admin', 'member']);
+	});
+
+	it('takes back the admin copies in the groups when a community admin is dismissed', async () => {
+		const inGroup = (id: string, extra: object) =>
+			docs.set(`statementsSubscribe/noa--${id}`, {
+				userId: 'noa',
+				topParentId: 'c',
+				statementType: 'group',
+				role: 'member',
+				...extra,
+			});
+		setRole('noa', 'c', 'admin');
+		inGroup('g', { role: 'admin', statement: { creatorId: 'dana' } });
+		inGroup('made', { role: 'admin', statement: { creatorId: 'noa' } });
+		docs.set('statements/chosen', { ...docs.get('statements/g'), statementId: 'chosen' });
+		inGroup('chosen', { statement: { creatorId: 'dana' } });
+		await setAdmin(as('boss'), 'chosen', 'noa', true);
+
+		await setAdmin(as('boss'), 'c', 'noa', false);
+		expect(['c', 'g', 'made', 'chosen'].map((id) => roleOf('noa', id))).toEqual(['member', 'member', 'admin', 'admin']);
+		await expect(rename(as('noa'), 'g', 'X')).rejects.toMatchObject({ status: 403 });
+	});
+
+	it('never dismisses the creator of a community, nor listens to someone banned', async () => {
+		setRole('noa', 'c', 'admin');
+		await expect(setAdmin(as('noa'), 'c', 'boss', false)).rejects.toMatchObject({ status: 403 });
+		setRole('dana', 'c', 'banned');
+		await expect(setAdmin(as('dana'), 'g', 'noa', true)).rejects.toMatchObject({ status: 403 });
 	});
 
 	it('refuses members, a change to myself, and people who are waiting or banned', async () => {

@@ -21,7 +21,7 @@
 		switch (notification.statementType) {
 			case StatementType.option:
 				return $t('proposed an answer');
-			case StatementType.statement:
+			case StatementType.evidence:
 				return $t('added evidence');
 			case StatementType.question:
 				return $t('asked a follow-up');

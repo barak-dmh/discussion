@@ -5,15 +5,21 @@
  * `evaluate` — both work without JS and redirect to sign-in (draft-preserving)
  * when anonymous.
  */
-import { fail, redirect } from '@sveltejs/kit';
+import { fail, isHttpError, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { Visibility, StatementType } from '@freedi/shared-types';
 import { loadConversation, getMyEvaluations, getStatement } from '$lib/server/conversation';
+import { groupScreenOf } from '$lib/server/groups';
 import { sendMessage, evaluate } from '$lib/server/writeActions';
 import type { ComposerChoice } from '$lib/chat/node';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
-	const { root, statements } = await loadConversation(params.id, locals.user);
+	const { root, statements } = await loadConversation(params.id, locals.user).catch(async (e) => {
+		// Notices link here for a group or a message in one too.
+		const screen = locals.user && isHttpError(e, 404) ? await groupScreenOf(params.id) : null;
+		if (screen) throw redirect(307, screen);
+		throw e;
+	});
 
 	const visibility = root.visibility ?? Visibility.public;
 

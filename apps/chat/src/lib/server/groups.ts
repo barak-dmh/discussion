@@ -11,6 +11,7 @@ import { getStatement, toStatement, withTimeout } from './conversation';
 import {
 	TOP_PARENT,
 	announcementsIdOf,
+	branchPath,
 	canCreateGroup,
 	canPost,
 	canReact,
@@ -306,8 +307,8 @@ export async function loadReadByAllUpTo(id: string, uid: string): Promise<number
 	return readByAllUpTo(active, uid);
 }
 
-/** Screen 4 — one group and its latest messages, oldest first. */
-export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
+/** A group, its community, and what I may do there. */
+async function openGroup(id: string, uid: string) {
 	const group = await getStatement(id);
 	if (!group || !isGroup(group) || group.hide) throw error(404, 'Group not found');
 
@@ -317,7 +318,7 @@ export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 	const { role, communityRole, readable } = await readAccessOf(group, community.statementId, uid);
 	const isAdmin = isAdminRole(role) || isAdminRole(communityRole);
 
-	const base = {
+	return {
 		group,
 		community,
 		role,
@@ -330,18 +331,28 @@ export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 		isAdmin,
 		isAnnouncements: isAnnouncements(group),
 	};
+}
 
-	if (!readable) return { ...base, messages: [], waiting: [], members: [], readByAllUpTo: null, myLastRead: 0 };
-
+/** The latest messages right under a group, or under a message (its branch), oldest first. */
+async function messagesUnder(parentId: string): Promise<Statement[]> {
 	const snap = await withTimeout(
-		adminDb.collection(STATEMENTS).where('parentId', '==', id).orderBy('createdAt', 'desc').limit(MESSAGE_PAGE).get(),
-		'group messages',
+		adminDb.collection(STATEMENTS).where('parentId', '==', parentId).orderBy('createdAt', 'desc').limit(MESSAGE_PAGE).get(),
+		'messages',
 	);
-	const messages = snap.docs
+
+	return snap.docs
 		.map((d) => toStatement(d.data()))
 		.filter(isMessage)
 		.reverse();
+}
 
+/** Screen 4 — one group and its latest messages, oldest first. */
+export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
+	const base = await openGroup(id, uid);
+	const { isAdmin } = base;
+	if (!base.canRead) return { ...base, messages: [], waiting: [], members: [], readByAllUpTo: null, myLastRead: 0 };
+
+	const messages = await messagesUnder(id);
 	const { active, waiting } = await membersOf(id);
 	const me = active.find((m) => m.uid === uid);
 
@@ -353,6 +364,47 @@ export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 		readByAllUpTo: readByAllUpTo(active, uid),
 		myLastRead: me?.lastRead ?? 0,
 	};
+}
+
+export interface BranchLoad {
+	group: Statement;
+	/** The message that the replies are about. */
+	root: Statement;
+	replies: Statement[];
+	members: MemberSummary[];
+	canPost: boolean;
+	canReact: boolean;
+	isAnnouncements: boolean;
+}
+
+/** One message of a group with its replies, oldest first. Only for who may read the group. */
+export async function loadBranch(messageId: string, uid: string): Promise<BranchLoad> {
+	const root = await getStatement(messageId);
+	if (!root || !isMessage(root)) throw error(404, 'Message not found');
+	const { group, canRead: readable, canPost, canReact, isAnnouncements } = await openGroup(root.parentId, uid);
+	if (!readable) throw error(403, 'Not allowed');
+	const [replies, { active }] = await Promise.all([messagesUnder(messageId), membersOf(group.statementId)]);
+
+	return { group, root, replies, members: sortMembers(active, uid), canPost, canReact, isAnnouncements };
+}
+
+/**
+ * Where a group, a message or a branch reply is shown, or null for anything
+ * else. Freedi's notices link to `/q/<id>` for all of them. The screen itself
+ * checks who may read it.
+ */
+export async function groupScreenOf(id: string): Promise<string | null> {
+	const statement = await getStatement(id);
+	if (!statement) return null;
+	if (isGroup(statement)) return `/g/${id}`;
+	if (!isMessage(statement)) return null;
+	const parent = await getStatement(statement.parentId);
+	if (!parent) return null;
+	if (isGroup(parent)) return branchPath(parent.statementId, id);
+	if (!isMessage(parent)) return null;
+	const above = await getStatement(parent.parentId);
+
+	return above && isGroup(above) ? branchPath(above.statementId, parent.statementId) : null;
 }
 
 export { announcementsIdOf };

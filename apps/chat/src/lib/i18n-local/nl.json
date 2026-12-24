@@ -73,5 +73,10 @@
   "More emojis": "Meer emoji’s",
   "Tap to remove": "Tik om te verwijderen",
   "Reactions: {{count}}": "Reacties: {{count}}",
-  "Your reaction was not saved. Try again.": "Je reactie is niet opgeslagen. Probeer het opnieuw."
+  "Your reaction was not saved. Try again.": "Je reactie is niet opgeslagen. Probeer het opnieuw.",
+  "Reply in branch": "Antwoorden in een zijtak",
+  "1 reply": "1 antwoord",
+  "{{count}} replies": "{{count}} antwoorden",
+  "Replies to the message": "Antwoorden op het bericht",
+  "No replies yet. Write the first one.": "Nog geen antwoorden. Schrijf het eerste."
 }

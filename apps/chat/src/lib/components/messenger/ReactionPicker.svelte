@@ -10,6 +10,7 @@
 		anchor,
 		mine,
 		text,
+		branchHref,
 		onpick,
 		onclose,
 	}: {
@@ -19,6 +20,8 @@
 		mine?: string;
 		/** The message's words, for Copy. */
 		text: string;
+		/** Opens the replies to this message. Missing when I may not reply there. */
+		branchHref?: string;
 		onpick: (emoji: string) => void;
 		onclose: () => void;
 	} = $props();
@@ -87,6 +90,11 @@
 			<button type="button" class="picker__more" aria-label={$t('Copy')} title={$t('Copy')} onclick={copy}>
 				<Icon name="copy" size={20} />
 			</button>
+			{#if branchHref}
+				<a class="picker__more" href={branchHref} aria-label={$t('Reply in branch')} title={$t('Reply in branch')}>
+					<Icon name="branch" size={20} flipInRtl />
+				</a>
+			{/if}
 		</div>
 	{/if}
 </dialog>
@@ -117,10 +125,12 @@
 		align-items: center;
 		padding: 4px 6px;
 
-		button {
+		button,
+		a {
 			display: grid;
 			place-items: center;
-			width: 44px;
+			// Nine of them must fit the narrowest phones.
+			width: min(44px, (100vw - 28px) / 9);
 			height: 44px;
 			padding: 0;
 			border: none;
@@ -129,20 +139,18 @@
 			color: var(--text-muted);
 			cursor: pointer;
 
-			&:hover,
-			&[aria-pressed='true'] {
+			&:hover {
 				background: color-mix(in srgb, var(--text-body) 14%, transparent);
 			}
 			&:focus-visible {
 				outline: 2px solid var(--chat-unread);
 				outline-offset: -2px;
 			}
-			// Eight buttons must fit the narrowest phones.
-			@media (max-width: 385px) {
-				width: 36px;
-			}
 		}
 		.picker__emoji {
+			&[aria-pressed='true'] {
+				background: color-mix(in srgb, var(--text-body) 14%, transparent);
+			}
 			font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 			font-size: 1.6rem;
 			line-height: 1;

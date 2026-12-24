@@ -20,12 +20,13 @@ import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { readAccessOf, rolesOf } from './groups';
-import { afterGroupMessage } from './withoutFunctions';
+import { afterBranchReply, afterGroupMessage } from './withoutFunctions';
 import {
 	JoinPolicy,
 	TOP_PARENT,
 	accessFor,
 	announcementsIdOf,
+	branchParents,
 	canCreateGroup,
 	canPost,
 	canReact,
@@ -43,6 +44,8 @@ import type { SessionUser } from './writeActions';
 
 const STATEMENTS = Collections.statements;
 const SUBSCRIPTIONS = Collections.statementsSubscribe;
+/** Firestore takes at most this many writes in one batch. */
+const MAX_BATCH = 500;
 export const MAX_NAME_LENGTH = 80;
 export const MAX_DESCRIPTION_LENGTH = 500;
 export const MAX_MESSAGE_LENGTH = 4000;
@@ -235,6 +238,7 @@ export async function joinWithCommunity(user: SessionUser, groupId: string): Pro
 
 /**
  * Leave a group (or a community, which also leaves all its groups).
+ * Also ends following the branches in it, which would keep sending their replies.
  * A ban is kept: leaving must not erase it, or the banned person could rejoin.
  */
 export async function leave(user: SessionUser, statementId: string): Promise<void> {
@@ -246,21 +250,20 @@ export async function leave(user: SessionUser, statementId: string): Promise<voi
 	if (!own) return;
 	if (own.role === Role.banned) throw error(403, 'You cannot leave while banned');
 
-	const refs = [ownRef];
-	if (isCommunity(target)) {
-		const groups = await adminDb
-			.collection(SUBSCRIPTIONS)
-			.where('userId', '==', user.uid)
-			.where('parentId', '==', statementId)
-			.get();
-		for (const doc of groups.docs) {
-			if ((doc.data() as StatementSubscription).role !== Role.banned) refs.push(doc.ref);
-		}
+	const mine = adminDb.collection(SUBSCRIPTIONS).where('userId', '==', user.uid);
+	const inside = [mine.where('parentId', '==', statementId).get()];
+	if (isCommunity(target)) inside.push(mine.where('topParentId', '==', statementId).get());
+	const refs = new Map([[ownRef.path, ownRef]]);
+	for (const doc of (await Promise.all(inside)).flatMap((snap) => snap.docs)) {
+		if ((doc.data() as StatementSubscription).role !== Role.banned) refs.set(doc.ref.path, doc.ref);
 	}
 
-	const batch = adminDb.batch();
-	for (const ref of refs) batch.delete(ref);
-	await batch.commit();
+	const all = [...refs.values()];
+	for (let i = 0; i < all.length; i += MAX_BATCH) {
+		const batch = adminDb.batch();
+		for (const ref of all.slice(i, i + MAX_BATCH)) batch.delete(ref);
+		await batch.commit();
+	}
 }
 
 /** Admin answers a join request: approve → member (+ Announcements for a community), reject → removed. */
@@ -313,7 +316,7 @@ export async function sendGroupMessage(
 	user: SessionUser,
 	groupId: string,
 	text: string,
-	replyToId?: string,
+	{ replyToId, branchOf }: { replyToId?: string; branchOf?: string } = {},
 ): Promise<Statement> {
 	const body = text.trim();
 	if (!body) throw error(400, 'Empty message');
@@ -331,13 +334,19 @@ export async function sendGroupMessage(
 		throw error(403, 'You cannot post in this group');
 	}
 
+	const branch = branchOf ? await getStatement(branchOf) : null;
+	if (branchOf && (!branch || !isMessage(branch) || branch.parentId !== groupId)) {
+		throw error(404, 'Message not found');
+	}
+	const parentId = branch?.statementId ?? groupId;
+
 	const replyTarget = replyToId ? await getStatement(replyToId) : null;
 	const base = createStatementObject({
 		statement: body,
 		statementType: StatementType.statement,
-		parentId: groupId,
+		parentId,
 		topParentId: group.topParentId || group.parentId,
-		parents: [...(group.parents ?? []), groupId],
+		parents: branch ? branchParents(branch) : [...(group.parents ?? []), groupId],
 		parentAccessScope: group.accessScope,
 		creatorId: user.uid,
 		creator: toUser(user),
@@ -347,7 +356,7 @@ export async function sendGroupMessage(
 
 	const message: Statement = {
 		...base,
-		...(replyTarget && replyTarget.parentId === groupId
+		...(replyTarget && replyTarget.parentId === parentId
 			? {
 					replyTo: {
 						statementId: replyTarget.statementId,
@@ -359,9 +368,14 @@ export async function sendGroupMessage(
 	};
 
 	await adminDb.collection(STATEMENTS).doc(message.statementId).set(message);
-	await afterGroupMessage(message);
+	await (branch ? afterBranchReply(message, branch) : afterGroupMessage(message));
 
 	return message;
+}
+
+/** In the group's conversation, or in a branch of it. */
+async function belongsTo(groupId: string, message: Statement): Promise<boolean> {
+	return message.parentId === groupId || (await getStatement(message.parentId))?.parentId === groupId;
 }
 
 /** Sets this person's reaction on a message, or removes it when `emoji` is null. */
@@ -375,7 +389,7 @@ export async function setReaction(
 	if (!group || !isGroup(group) || group.hide) throw error(404, 'Group not found');
 	const { role, communityRole, readable } = await readAccessOf(group, group.parentId, user.uid);
 	if (!readable || !canReact(role, communityRole)) throw error(403, 'You cannot react in this group');
-	if (!message || message.parentId !== groupId || !isMessage(message)) throw error(404, 'Message not found');
+	if (!message || !isMessage(message) || !(await belongsTo(groupId, message))) throw error(404, 'Message not found');
 
 	// Only this person's entry is written, so people reacting at once don't undo each other.
 	await adminDb

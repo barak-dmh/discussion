@@ -24,7 +24,7 @@ export const actions: Actions = {
 		const text = String(form.get('text') ?? '');
 		const replyTo = String(form.get('replyTo') ?? '') || undefined;
 		try {
-			await sendGroupMessage(user, params.id, text, replyTo);
+			await sendGroupMessage(user, params.id, text, { replyToId: replyTo });
 		} catch (e) {
 			return fail(statusOf(e), { error: messageOf(e, 'Failed to send'), text });
 		}

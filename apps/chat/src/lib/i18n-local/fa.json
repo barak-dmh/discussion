@@ -73,5 +73,10 @@
   "More emojis": "ایموجی‌های بیشتر",
   "Tap to remove": "برای حذف ضربه بزنید",
   "Reactions: {{count}}": "واکنش‌ها: {{count}}",
-  "Your reaction was not saved. Try again.": "واکنش شما ذخیره نشد. دوباره تلاش کنید."
+  "Your reaction was not saved. Try again.": "واکنش شما ذخیره نشد. دوباره تلاش کنید.",
+  "Reply in branch": "پاسخ در شاخه",
+  "1 reply": "یک پاسخ",
+  "{{count}} replies": "{{count}} پاسخ",
+  "Replies to the message": "پاسخ‌ها به پیام",
+  "No replies yet. Write the first one.": "هنوز پاسخی نیست. اولین پاسخ را بنویسید."
 }

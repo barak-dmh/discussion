@@ -13,6 +13,7 @@ import type { Statement } from '@freedi/shared-types';
 import { env } from '$env/dynamic/private';
 import { subscriptionIdOf } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
+import { notifyBranch } from './branchNotices';
 import { pushGroupMessage } from './groupPush';
 
 const isOn = (): boolean => env.CHAT_WITHOUT_FUNCTIONS === 'true';
@@ -39,6 +40,19 @@ export async function afterGroupMessage(message: Statement): Promise<void> {
 	// Not awaited: the sender should not wait for other people's phones.
 	void pushGroupMessage(message).catch((e) =>
 		console.error('[chat] push failed:', e instanceof Error ? e.message : e),
+	);
+}
+
+/** Counted on the message only: a side talk leaves the group's own numbers alone. */
+export async function afterBranchReply(reply: Statement, root: Statement): Promise<void> {
+	if (!isOn()) return;
+	const now = Date.now();
+	await adminDb
+		.collection(Collections.statements)
+		.doc(root.statementId)
+		.update({ descendantMessageCount: FieldValue.increment(1), lastChildUpdate: now, lastUpdate: now });
+	void notifyBranch(reply, root).catch((e) =>
+		console.error('[chat] branch notice failed:', e instanceof Error ? e.message : e),
 	);
 }
 

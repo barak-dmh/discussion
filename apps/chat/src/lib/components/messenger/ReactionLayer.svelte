@@ -1,13 +1,16 @@
-<!-- What opens over a conversation for its reactions: the emoji bar, who reacted, and an error. -->
+<!-- What opens over a conversation for its reactions and votes: the bar, who reacted, and an error. -->
 <script lang="ts">
 	import type { Statement } from '@freedi/shared-types';
 	import type { MessageReactions } from '$lib/groups/messageReactions.svelte';
+	import type { MessageVotes } from '$lib/groups/messageVotes.svelte';
+	import { canVoteOn } from '$lib/groups/votes';
 	import { t } from '$lib/i18n';
 	import ReactionList from './ReactionList.svelte';
 	import ReactionPicker from './ReactionPicker.svelte';
 
 	let {
 		reactions,
+		votes,
 		messages,
 		uid,
 		names,
@@ -17,6 +20,7 @@
 		onDelete,
 	}: {
 		reactions: MessageReactions;
+		votes: MessageVotes;
 		messages: Statement[];
 		uid: string;
 		names: Map<string, string>;
@@ -33,23 +37,31 @@
 	const onShown = $derived(shown ? reactions.of(shown) : {});
 </script>
 
+<!-- `message` is read from the target, so each choice uses it before the bar closes. -->
 {#if reactions.target}
 	{@const { message, anchor } = reactions.target}
 	<ReactionPicker
 		{anchor}
 		mine={reactions.of(message)[uid]}
+		vote={votes.mine(message)}
+		onvote={canVoteOn(message, uid)
+			? (vote) => {
+					votes.vote(message, vote);
+					reactions.target = null;
+				}
+			: undefined}
 		text={message.statement}
 		branchHref={branchHrefOf?.(message)}
 		onedit={onEdit && message.creatorId === uid
 			? () => {
-					reactions.target = null;
 					onEdit(message);
+					reactions.target = null;
 				}
 			: undefined}
 		ondelete={onDelete && message.creatorId === uid
 			? () => {
-					reactions.target = null;
 					onDelete(message);
+					reactions.target = null;
 				}
 			: undefined}
 		onpick={(emoji) => reactions.react(message, emoji)}
@@ -71,8 +83,8 @@
 	/>
 {/if}
 
-{#if reactions.error}
-	<p class="reaction-error" role="alert">{reactions.error}</p>
+{#if reactions.error || votes.error}
+	<p class="reaction-error" role="alert">{reactions.error || votes.error}</p>
 {/if}
 
 <style lang="scss">

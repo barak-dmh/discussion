@@ -1,13 +1,13 @@
 /**
  * Stand-in for Freedi-app's Cloud Functions, for a developer's own Firebase
  * project (Cloud Functions need a paid plan). Keeps the chat list's preview,
- * order and unread badges right, the number of options on a question, and the
- * push for a new group message.
+ * order and unread badges right, the number of options on a question, the votes
+ * on a message, and the push for a new group message.
  *
  * Only `npm start` turns it on. With real functions it must stay off, or
  * every message would count twice.
  */
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
 import { Collections, StatementType, statementToSimpleStatement } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
 import { env } from '$env/dynamic/private';
@@ -54,6 +54,19 @@ export async function afterBranchReply(reply: Statement, root: Statement): Promi
 	void notifyBranch(reply, root).catch((e) =>
 		console.error('[chat] branch notice failed:', e instanceof Error ? e.message : e),
 	);
+}
+
+/** The counts Freedi's functions keep on a message, in the transaction that saves the vote. */
+export function countVote(tx: Transaction, message: DocumentReference, before: number, after: number): void {
+	if (!isOn()) return;
+	const change = (part: (vote: number) => number) => FieldValue.increment(part(after) - part(before));
+	tx.update(message, {
+		'evaluation.numberOfEvaluators': change((v) => Number(v !== 0)),
+		'evaluation.numberOfProEvaluators': change((v) => Number(v > 0)),
+		'evaluation.numberOfConEvaluators': change((v) => Number(v < 0)),
+		'evaluation.sumEvaluations': change((v) => v),
+		lastUpdate: Date.now(),
+	});
 }
 
 export async function afterReply(reply: Statement): Promise<void> {

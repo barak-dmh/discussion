@@ -92,5 +92,11 @@
   "The message was not deleted. Try again.": "لم تُحذف الرسالة. حاول مرة أخرى.",
   "Notifications for these replies": "إشعارات هذه الردود",
   "Once a day": "مرة في اليوم",
-  "Could not save. Try again.": "تعذّر الحفظ. حاول مرة أخرى."
+  "Could not save. Try again.": "تعذّر الحفظ. حاول مرة أخرى.",
+  "I agree": "أوافق",
+  "I disagree": "لا أوافق",
+  "Agree: {{count}}": "موافقون: {{count}}",
+  "Disagree: {{count}}": "غير موافقين: {{count}}",
+  "Your vote": "تصويتك",
+  "Your vote was not saved. Try again.": "لم يتم حفظ تصويتك. حاول مرة أخرى."
 }

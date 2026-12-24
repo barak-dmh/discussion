@@ -8,6 +8,8 @@ import { Collections, Role, StatementType } from '@freedi/shared-types';
 import type { Statement, StatementSubscription } from '@freedi/shared-types';
 import { adminDb } from './firebaseAdmin';
 import { getStatement, toStatement, withTimeout } from './conversation';
+import { votesOf } from './messageVotes';
+import type { Votes } from '$lib/groups/votes';
 import {
 	TOP_PARENT,
 	announcementsIdOf,
@@ -259,6 +261,7 @@ export interface GroupLoad {
 	isAdmin: boolean;
 	isAnnouncements: boolean;
 	messages: Statement[];
+	myVotes: Votes;
 	waiting: StatementSubscription[];
 	members: MemberSummary[];
 	/** My messages up to this time are read by every other member (two ticks). */
@@ -350,15 +353,16 @@ async function messagesUnder(parentId: string): Promise<Statement[]> {
 export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 	const base = await openGroup(id, uid);
 	const { isAdmin } = base;
-	if (!base.canRead) return { ...base, messages: [], waiting: [], members: [], readByAllUpTo: null, myLastRead: 0 };
+	if (!base.canRead) return { ...base, messages: [], myVotes: {}, waiting: [], members: [], readByAllUpTo: null, myLastRead: 0 };
 
 	const messages = await messagesUnder(id);
-	const { active, waiting } = await membersOf(id);
+	const [{ active, waiting }, myVotes] = await Promise.all([membersOf(id), votesOf(uid, messages)]);
 	const me = active.find((m) => m.uid === uid);
 
 	return {
 		...base,
 		messages,
+		myVotes,
 		waiting: isAdmin ? waiting : [],
 		members: sortMembers(active, uid),
 		readByAllUpTo: readByAllUpTo(active, uid),
@@ -371,6 +375,8 @@ export interface BranchLoad {
 	/** The message that the replies are about. */
 	root: Statement;
 	replies: Statement[];
+	/** My votes on the message and its replies. */
+	myVotes: Votes;
 	members: MemberSummary[];
 	canPost: boolean;
 	canReact: boolean;
@@ -384,8 +390,9 @@ export async function loadBranch(messageId: string, uid: string): Promise<Branch
 	const { group, canRead: readable, canPost, canReact, isAnnouncements } = await openGroup(root.parentId, uid);
 	if (!readable) throw error(403, 'Not allowed');
 	const [replies, { active }] = await Promise.all([messagesUnder(messageId), membersOf(group.statementId)]);
+	const myVotes = await votesOf(uid, [root, ...replies]);
 
-	return { group, root, replies, members: sortMembers(active, uid), canPost, canReact, isAnnouncements };
+	return { group, root, replies, myVotes, members: sortMembers(active, uid), canPost, canReact, isAnnouncements };
 }
 
 /**

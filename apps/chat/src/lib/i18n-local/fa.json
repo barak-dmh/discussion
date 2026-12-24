@@ -92,5 +92,11 @@
   "The message was not deleted. Try again.": "پیام حذف نشد. دوباره تلاش کنید.",
   "Notifications for these replies": "اعلان‌های این پاسخ‌ها",
   "Once a day": "روزی یک بار",
-  "Could not save. Try again.": "ذخیره نشد. دوباره تلاش کنید."
+  "Could not save. Try again.": "ذخیره نشد. دوباره تلاش کنید.",
+  "I agree": "موافقم",
+  "I disagree": "مخالفم",
+  "Agree: {{count}}": "موافق: {{count}}",
+  "Disagree: {{count}}": "مخالف: {{count}}",
+  "Your vote": "رأی شما",
+  "Your vote was not saved. Try again.": "رأی شما ذخیره نشد. دوباره تلاش کنید."
 }

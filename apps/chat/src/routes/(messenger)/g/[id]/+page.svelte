@@ -24,6 +24,8 @@
 	import BranchLink from '$lib/components/messenger/BranchLink.svelte';
 	import ReactionLayer from '$lib/components/messenger/ReactionLayer.svelte';
 	import { MessageReactions } from '$lib/groups/messageReactions.svelte';
+	import { MessageVotes } from '$lib/groups/messageVotes.svelte';
+	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
 	import { branchPath } from '$lib/groups/model';
 	import { pendingMessage } from '$lib/groups/pending';
 
@@ -56,6 +58,10 @@
 	const reactions = new MessageReactions(
 		() => groupId,
 		() => data.uid,
+	);
+	const votes = new MessageVotes(
+		() => groupId,
+		() => data.myVotes,
 	);
 
 	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : data.group.statement);
@@ -218,6 +224,7 @@
 		replyTo = null;
 		own.reset();
 		reactions.reset();
+		votes.reset();
 		scrollToStart();
 		if (!readable) return;
 		const id = groupId;
@@ -230,6 +237,7 @@
 			live = next;
 			updateScreen(`g/${id}`, (group) => ({ ...group, messages: next }));
 			reactions.forgetConfirmed(next);
+			votes.forgetCounted(next);
 			if (stick && !first) scrollToEnd(true);
 			if (!first) reportSeen();
 			first = false;
@@ -379,6 +387,7 @@
 							? branchPath(groupId, row.message.statementId)
 							: undefined}
 					/>
+					{#if !row.message.deletedAt}<VoteCount counts={votes.counts(row.message)} vote={votes.mine(row.message)} {mine} />{/if}
 					<BranchLink message={row.message} {mine} href={branchPath(groupId, row.message.statementId)} />
 				</li>
 			{:else}
@@ -407,6 +416,7 @@
 
 <ReactionLayer
 	{reactions}
+	{votes}
 	{messages}
 	uid={data.uid}
 	{names}

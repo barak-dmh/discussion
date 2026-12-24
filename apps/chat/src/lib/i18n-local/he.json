@@ -92,5 +92,11 @@
   "The message was not deleted. Try again.": "ההודעה לא נמחקה. נסו שוב.",
   "Notifications for these replies": "התראות על התגובות האלה",
   "Once a day": "פעם ביום",
-  "Could not save. Try again.": "השמירה נכשלה. נסו שוב."
+  "Could not save. Try again.": "השמירה נכשלה. נסו שוב.",
+  "I agree": "מסכים/ה",
+  "I disagree": "לא מסכים/ה",
+  "Agree: {{count}}": "מסכימים: {{count}}",
+  "Disagree: {{count}}": "לא מסכימים: {{count}}",
+  "Your vote": "ההצבעה שלך",
+  "Your vote was not saved. Try again.": "ההצבעה שלך לא נשמרה. נסו שוב."
 }

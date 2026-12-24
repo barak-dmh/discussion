@@ -155,3 +155,13 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - **Soft delete:** the message stays in place for everyone as a greyed "This message was deleted", with no reactions, reply, edit, delete or branch-open button. Its reply branch stays; the branch screen shows the placeholder as its top message. Deleted messages cannot be edited or deleted again (409).
 - **Data:** new optional `Statement.deletedAt` (ms; `hide` was not reused, it removes the message from the conversation entirely). The stored `statement` is emptied, and `reactions`, `editedAt` and `replyTo` are removed.
 - **Copies of the text** are wiped too: `replyTo.statement` in messages that quoted it, the group's `lastSubStatements` entry (the chat list falls back to the description), and in-app notices (`text`, `parentStatement`). A push notification that was already delivered cannot be taken back.
+
+## 13. Agree or disagree with a message (2026-12-24)
+
+- **Who / where:** whoever may react, on any message in a group (Announcements too) or a branch, except their own and deleted ones. One vote each; the same choice again takes it back.
+- **How:** "I agree" / "I disagree" on top of the reaction bar. Under a message that has votes, everyone sees the two numbers, live.
+- **Numbers only.** The screen never says who voted. This is not secrecy: Freedi's rules let any signed-in person read a rating, so do not call it anonymous. The rating is stored without the voter's e-mail address.
+- **Data:** an ordinary rating, `evaluations/{uid}--{messageId}` with 1 or -1. No new field. The counts are `evaluation.numberOfProEvaluators` and `numberOfConEvaluators` on the message, kept by Freedi's `newEvaluation` / `updateEvaluation` / `deleteEvaluation`; on a developer's own project `countVote` in `withoutFunctions.ts` does it.
+- A vote is not a message: no unread count, no change of order in the chat list, no notice. (Freedi's rating notices are only for options.)
+- `POST /g/[id]/vote` gets the vote itself, not a toggle, so a request that arrives twice changes nothing.
+- Editing a message keeps its votes.

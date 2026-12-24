@@ -392,10 +392,13 @@ export async function setReaction(
 	if (!message || !isMessage(message) || !(await belongsTo(groupId, message))) throw error(404, 'Message not found');
 
 	// Only this person's entry is written, so people reacting at once don't undo each other.
-	await adminDb
-		.collection(STATEMENTS)
-		.doc(messageId)
-		.update(new FieldPath('reactions', user.uid), emoji ?? FieldValue.delete());
+	// Read again in the transaction: a message deleted a moment ago must not get reactions back.
+	const ref = adminDb.collection(STATEMENTS).doc(messageId);
+	await adminDb.runTransaction(async (tx) => {
+		const fresh = (await tx.get(ref)).data() as Statement | undefined;
+		if (!fresh || fresh.deletedAt) throw error(409, 'This message was deleted');
+		tx.update(ref, new FieldPath('reactions', user.uid), emoji ?? FieldValue.delete());
+	});
 }
 
 /** Opening a group marks what is there as read (badge → 0). */

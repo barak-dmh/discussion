@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { docs, updates, access, found } = vi.hoisted(() => ({
+const { docs, updates, access, found, fresh } = vi.hoisted(() => ({
+	// What a transaction reads, when it differs from what the earlier check saw (a change in between).
+	fresh: new Map<string, Record<string, unknown>>(),
 	found: new Map<string, string[]>(),
 	docs: new Map<string, Record<string, unknown>>(),
 	updates: [] as { id: string; data: Record<string, unknown> }[],
@@ -15,6 +17,16 @@ vi.mock('../firebaseAdmin', () => ({
 				get: async () => ({ docs: (found.get(`${name}:${field}`) ?? []).map((ref) => ({ ref })) }),
 			}),
 		}),
+		runTransaction: async (run: (tx: unknown) => Promise<void>) =>
+			run({
+				get: async (ref: string) => {
+					const id = ref.split('/')[1];
+					const data = fresh.get(id) ?? docs.get(id);
+
+					return { data: () => data };
+				},
+				update: (ref: string, data: Record<string, unknown>) => updates.push({ id: ref, data }),
+			}),
 		batch: () => ({
 			update: (id: string, data: Record<string, unknown>) => updates.push({ id, data }),
 			commit: async () => {},
@@ -42,6 +54,7 @@ describe('editMessage', () => {
 	beforeEach(() => {
 		updates.length = 0;
 		found.clear();
+		fresh.clear();
 		docs.clear();
 		docs.set('g1', group());
 		docs.set('m1', message());
@@ -103,6 +116,7 @@ describe('deleteMessage', () => {
 	beforeEach(() => {
 		updates.length = 0;
 		found.clear();
+		fresh.clear();
 		docs.clear();
 		docs.set('g1', group());
 		docs.set('m1', message());
@@ -156,5 +170,51 @@ describe('deleteMessage', () => {
 		expect(wiped['statements/q9']).toEqual({ 'replyTo.statement': '' });
 		expect(wiped['inAppNotifications/n1']).toEqual({ text: '' });
 		expect(wiped['inAppNotifications/n2']).toEqual({ parentStatement: '' });
+	});
+});
+
+describe('races and branch previews', () => {
+	beforeEach(() => {
+		updates.length = 0;
+		found.clear();
+		fresh.clear();
+		docs.clear();
+		docs.set('g1', group());
+		docs.set('m1', message());
+		Object.assign(access, { role: 'member', communityRole: null, readable: true });
+	});
+
+	it('an edit that read before a delete committed writes nothing', async () => {
+		fresh.set('m1', message({ deletedAt: 9, statement: '' }));
+		await expect(editMessage(ME, 'g1', 'm1', 'back again')).rejects.toMatchObject({ status: 409 });
+		expect(updates).toHaveLength(0);
+	});
+
+	it('a delete that lost the race to another delete writes nothing', async () => {
+		fresh.set('m1', message({ deletedAt: 9, statement: '' }));
+		await expect(deleteMessage(ME, 'g1', 'm1')).rejects.toMatchObject({ status: 409 });
+		expect(updates).toHaveLength(0);
+	});
+
+	it('rebuilds the preview from what is stored now, keeping a message sent in between', async () => {
+		docs.set('g1', group({ lastSubStatements: [{ statementId: 'm1', statement: 'old' }] }));
+		fresh.set('g1', group({ lastSubStatements: [{ statementId: 'm2', statement: 'newer' }, { statementId: 'm1', statement: 'old' }] }));
+		await editMessage(ME, 'g1', 'm1', 'edited');
+		expect(updates.find((u) => u.id === 'statements/g1')?.data.lastSubStatements).toEqual([
+			{ statementId: 'm2', statement: 'newer' },
+			{ statementId: 'm1', statement: 'edited' },
+		]);
+	});
+
+	it('cleans and updates the copy kept on the branch root', async () => {
+		docs.set('m1', message({ lastSubStatements: [{ statementId: 'r1', statement: 'secret reply' }] }));
+		docs.set('r1', message({ statementId: 'r1', parentId: 'm1' }));
+		await editMessage(ME, 'g1', 'r1', 'fixed');
+		expect(updates.find((u) => u.id === 'statements/m1')?.data.lastSubStatements).toEqual([
+			{ statementId: 'r1', statement: 'fixed' },
+		]);
+		updates.length = 0;
+		await deleteMessage(ME, 'g1', 'r1');
+		expect(updates.find((u) => u.id === 'statements/m1')?.data.lastSubStatements).toEqual([]);
 	});
 });

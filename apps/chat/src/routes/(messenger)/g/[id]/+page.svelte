@@ -16,6 +16,7 @@
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
 	import UnreadBadge from '$lib/components/groups/UnreadBadge.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
+	import { OwnMessageActions } from '$lib/groups/ownMessageActions.svelte';
 	import DeleteMessage from '$lib/components/messenger/DeleteMessage.svelte';
 	import Composer from '$lib/components/messenger/Composer.svelte';
 	import Icon from '$lib/components/messenger/Icon.svelte';
@@ -39,14 +40,15 @@
 	let polledReadUpTo = $state<number | null>(null);
 	let pending = $state<Statement[]>([]);
 	let replyTo = $state<Statement | null>(null);
-	// My message whose text is in the box, being changed.
-	let editing = $state<Statement | null>(null);
-	// My message I was asked to delete: the confirm dialog is open while it is set.
-	let deleting = $state<Statement | null>(null);
 	let text = $state('');
 	let sending = $state(false);
 	let scrollEl: HTMLDivElement | undefined = $state();
 	let inputEl: HTMLTextAreaElement | undefined = $state();
+	const own = new OwnMessageActions({
+		setText: (value) => (text = value),
+		clearReply: () => (replyTo = null),
+		focus: () => inputEl?.focus(),
+	});
 	let atBottom = $state(true);
 	// Scrolled up while messages arrive: the time of the last one before them.
 	let belowSince = $state<number | null>(null);
@@ -214,7 +216,7 @@
 		belowSince = null;
 		pending = [];
 		replyTo = null;
-		editing = null;
+		own.reset();
 		reactions.reset();
 		scrollToStart();
 		if (!readable) return;
@@ -275,22 +277,8 @@
 		return () => clearInterval(timer);
 	});
 
-	function askDelete(message: Statement) {
-		deleting = message;
-	}
-
-	function startEdit(message: Statement) {
-		replyTo = null;
-		editing = message;
-		text = message.statement;
-		inputEl?.focus();
-	}
-
 	function startReply(message: Statement) {
-		if (editing) {
-			editing = null;
-			text = '';
-		}
+		own.cancelEdit();
 		replyTo = message;
 		inputEl?.focus();
 	}
@@ -383,8 +371,8 @@
 							: undefined}
 						onShowReactions={(message) => (reactions.shownId = message.statementId)}
 						onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
-						onEdit={mine && !pendingIds.has(row.message.statementId) ? startEdit : undefined}
-						onDelete={mine && !pendingIds.has(row.message.statementId) ? askDelete : undefined}
+						onEdit={mine && !pendingIds.has(row.message.statementId) ? own.startEdit : undefined}
+						onDelete={mine && !pendingIds.has(row.message.statementId) ? own.askDelete : undefined}
 						onQuoteClick={jumpTo}
 						branchHref={data.canPost && !pendingIds.has(row.message.statementId)
 							? branchPath(groupId, row.message.statementId)
@@ -414,7 +402,7 @@
 	{/if}
 </div>
 
-<DeleteMessage bind:message={deleting} />
+<DeleteMessage bind:message={own.deleting} />
 
 <ReactionLayer
 	{reactions}
@@ -422,8 +410,8 @@
 	uid={data.uid}
 	{names}
 	canReact={data.canReact}
-	onEdit={data.canPost ? startEdit : undefined}
-	onDelete={data.canPost ? askDelete : undefined}
+	onEdit={data.canPost ? own.startEdit : undefined}
+	onDelete={data.canPost ? own.askDelete : undefined}
 	branchHrefOf={(message) => (data.canPost ? branchPath(groupId, message.statementId) : undefined)}
 />
 
@@ -432,20 +420,10 @@
 		{#if data.canPost}
 			<form
 				method="POST"
-				action={editing ? '?/edit' : '?/send'}
+				action={own.editing ? '?/edit' : '?/send'}
 				use:enhance={({ formData }) => {
-					if (editing) {
-						sending = true;
-
-						return async ({ result, update }) => {
-							sending = false;
-							if (result.type === 'success') {
-								editing = null;
-								text = '';
-							}
-							await update({ reset: false });
-						};
-					}
+					const saveEdit = own.saveEdit();
+					if (saveEdit) return saveEdit;
 					const id = addPending(String(formData.get('text') ?? '').trim(), replyTo);
 					text = '';
 					replyTo = null;
@@ -463,7 +441,7 @@
 					};
 				}}
 			>
-				<Composer bind:text bind:replyTo bind:editing bind:inputEl disabled={sending} />
+				<Composer bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
 			</form>
 		{:else if data.isAnnouncements}
 			<p class="conversation__note">{$t('Only admins can send messages')}</p>

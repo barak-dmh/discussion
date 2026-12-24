@@ -18,12 +18,12 @@
 		// `dir`, so that `dir="auto"` on the message still counts its letters.
 		direction: ltr;
 		unicode-bidi: isolate;
-		color: var(--chat-unread);
+		color: var(--msg-link);
 		text-decoration: underline;
 		text-underline-offset: 2px;
 
 		&:focus-visible {
-			outline: 2px solid var(--chat-unread);
+			outline: 2px solid var(--msg-link);
 			outline-offset: 2px;
 			border-radius: 2px;
 		}

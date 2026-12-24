@@ -13,6 +13,8 @@ import { countsOf, sameCounts, withVote, type Vote, type VoteCounts, type Votes 
 const COUNTED_WITHIN_MS = 15_000;
 
 interface Pick {
+	/** The press this came from. Stays the same when new counts arrive while it is being saved. */
+	press: symbol;
 	vote: Vote;
 	/** What the message's counts were, and my vote in them, until the server counts this one. */
 	uncounted: { counts: VoteCounts; vote: Vote } | null;
@@ -78,7 +80,8 @@ export class MessageVotes {
 		const before = this.mine(message);
 		const vote: Vote = before === choice ? 0 : choice;
 		const waiting = this.#picks[id]?.uncounted;
-		const pick: Pick = { vote, uncounted: waiting ?? { counts: countsOf(message), vote: before } };
+		const press = Symbol();
+		const pick: Pick = { press, vote, uncounted: waiting ?? { counts: countsOf(message), vote: before } };
 		this.#picks = { ...this.#picks, [id]: pick };
 		this.error = '';
 		const taken = this.#taken;
@@ -100,13 +103,13 @@ export class MessageVotes {
 				updateScreen(`b/${id}`, remember);
 				updateScreen(`b/${message.parentId}`, remember);
 				setTimeout(() => {
-					if (this.#picks[id] === pick) this.#picks = { ...this.#picks, [id]: { vote, uncounted: null } };
+					if (this.#picks[id] === pick) this.#picks = { ...this.#picks, [id]: { press, vote, uncounted: null } };
 				}, COUNTED_WITHIN_MS);
 			} catch (e) {
 				console.error('[chat] vote not saved:', e instanceof Error ? e.message : e);
-				if (this.#picks[id] !== pick) return;
+				if (this.#picks[id]?.press !== press) return;
 				const { [id]: _failed, ...rest } = this.#picks;
-				this.#picks = id in taken ? { ...rest, [id]: { vote: taken[id], uncounted: null } } : rest;
+				this.#picks = id in taken ? { ...rest, [id]: { press, vote: taken[id], uncounted: null } } : rest;
 				this.error = get(t)('Your vote was not saved. Try again.');
 			}
 		});

@@ -1,11 +1,22 @@
 <script lang="ts">
 	import Icon, { type IconName } from './Icon.svelte';
 
-	let { href, label, icon = 'plus' }: { href: string; label: string; icon?: IconName } = $props();
+	let {
+		href,
+		label,
+		icon = 'plus',
+		flush = false,
+	}: {
+		href: string;
+		label: string;
+		icon?: IconName;
+		/** No bottom tab bar under it (the desktop side pane). */
+		flush?: boolean;
+	} = $props();
 </script>
 
 <!-- Zero-height anchor: the button floats above the bottom tabs without taking a row. -->
-<div class="fab-anchor">
+<div class="fab-anchor" class:fab-anchor--flush={flush}>
 	<a class="fab" {href} aria-label={label} title={label}><Icon name={icon} /></a>
 </div>
 
@@ -19,6 +30,10 @@
 		align-items: flex-end;
 		padding-inline-end: var(--space-md);
 		z-index: 15;
+
+		&--flush {
+			bottom: 0;
+		}
 	}
 	.fab {
 		display: grid;

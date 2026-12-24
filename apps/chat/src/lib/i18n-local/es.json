@@ -78,5 +78,6 @@
   "1 reply": "1 respuesta",
   "{{count}} replies": "{{count}} respuestas",
   "Replies to the message": "Respuestas al mensaje",
-  "No replies yet. Write the first one.": "Aún no hay respuestas. Escribe la primera."
+  "No replies yet. Write the first one.": "Aún no hay respuestas. Escribe la primera.",
+  "Pick a chat to start": "Elige un chat para empezar"
 }

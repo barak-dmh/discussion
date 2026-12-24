@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { paneKindOf } from '$lib/desktopLayout';
 	import '../styles/global.scss';
 	import { initLang } from '$lib/i18n';
 	import { initTheme } from '$lib/theme';
@@ -10,6 +12,9 @@
 	import { finishForgetting } from '$lib/push';
 
 	let { children, data } = $props();
+
+	// Screens with a side list use the whole window on desktop.
+	const split = $derived(paneKindOf(page.route.id) !== null);
 
 	onMount(() => {
 		initLang(data.lang);
@@ -28,7 +33,7 @@
 {/if}
 
 <!-- Every screen sits in this shell and brings its own AppBar. -->
-<div class="messenger">
+<div class="messenger" class:messenger--split={split}>
 	{@render children()}
 </div>
 
@@ -47,5 +52,14 @@
 		flex-direction: column;
 		background: var(--chat-bar);
 		border-inline: 1px solid var(--chat-divider);
+
+		// Desktop layout: the panes scroll, not the shell, and use the full width.
+		@media (min-width: 900px) {
+			&--split {
+				max-width: none;
+				overflow: hidden;
+				border-inline: none;
+			}
+		}
 	}
 </style>

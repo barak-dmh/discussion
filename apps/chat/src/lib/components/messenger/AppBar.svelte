@@ -7,6 +7,7 @@
 		title,
 		subtitle,
 		backHref,
+		backOnDesktop = true,
 		titleHref,
 		leading,
 		actions,
@@ -14,6 +15,8 @@
 		title: string;
 		subtitle?: string | null;
 		backHref?: string;
+		/** False when the back button only returns to a list that the desktop layout keeps beside this screen. */
+		backOnDesktop?: boolean;
 		/** Tapping the title opens this (e.g. group info), like WhatsApp. */
 		titleHref?: string;
 		leading?: Snippet;
@@ -23,7 +26,7 @@
 
 <header class="app-bar">
 	{#if backHref}
-		<a class="app-bar__icon-btn" href={backHref} aria-label={$t('Back')}>
+		<a class="app-bar__icon-btn" class:app-bar__icon-btn--phone-only={!backOnDesktop} href={backHref} aria-label={$t('Back')}>
 			<Icon name="back" flipInRtl />
 		</a>
 	{/if}
@@ -70,6 +73,12 @@
 
 		&:hover {
 			background: var(--chat-row-hover);
+		}
+
+		@media (min-width: 900px) {
+			&--phone-only {
+				display: none;
+			}
 		}
 	}
 	.app-bar__title {

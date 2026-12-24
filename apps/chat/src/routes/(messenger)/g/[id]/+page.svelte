@@ -302,6 +302,7 @@
 	title={groupName}
 	{subtitle}
 	backHref="/chats"
+	backOnDesktop={false}
 	titleHref={data.canRead ? `/g/${data.group.statementId}/info` : undefined}
 >
 	{#snippet leading()}

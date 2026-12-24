@@ -16,7 +16,7 @@ const DEFAULT_RULES: PopUpRules = { inApp: true, quiet: new Set() };
 
 let kept: { at: number; rules: Promise<PopUpRules> } | null = null;
 
-async function ask(): Promise<PopUpRules> {
+async function ask(asked: number): Promise<PopUpRules> {
 	try {
 		const res = await fetch('/api/notifications/popups');
 		if (!res.ok) throw new Error(`status ${res.status}`);
@@ -24,15 +24,16 @@ async function ask(): Promise<PopUpRules> {
 
 		return { inApp, quiet: new Set(quiet) };
 	} catch {
-		// Ask again next time rather than keep a guess for a minute.
-		kept = null;
+		// Ask again next time rather than keep a guess for a minute; a newer
+		// question asked meanwhile stays.
+		if (kept?.at === asked) kept = null;
 
 		return DEFAULT_RULES;
 	}
 }
 
 export function popUpRules(now = Date.now()): Promise<PopUpRules> {
-	if (!kept || now - kept.at > MAX_AGE_MS) kept = { at: now, rules: ask() };
+	if (!kept || now - kept.at > MAX_AGE_MS) kept = { at: now, rules: ask(now) };
 
 	return kept.rules;
 }

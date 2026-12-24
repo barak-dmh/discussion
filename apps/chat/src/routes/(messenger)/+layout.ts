@@ -4,14 +4,16 @@
  * `chat:screen` and `chat:unread` invalidations that refresh the pages refresh
  * this too.
  */
-import { browser } from '$app/environment';
 import type { LayoutLoad } from './$types';
-import { DESKTOP_QUERY } from '$lib/desktopLayout';
-import { loadScreen } from '$lib/screens';
+import { isDesktopWindow } from '$lib/desktopLayout';
+import { SCREEN, loadScreen } from '$lib/screens';
 
 export const load: LayoutLoad = async ({ fetch, url, depends, parent, untrack }) => {
 	depends('chat:unread');
-	if (!browser || !matchMedia(DESKTOP_QUERY).matches) return { side: null };
+	// Registered before the phone shortcut: a window that grows wide invalidates
+	// this key, and that only reloads the load if it depends on it.
+	depends(SCREEN);
+	if (!isDesktopWindow()) return { side: null };
 
 	const { user } = await parent();
 	if (!user) return { side: null };

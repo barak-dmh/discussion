@@ -41,3 +41,8 @@ export function railTabFor(routeId: string | null | undefined): RailTab | null {
 
 	return null;
 }
+
+/** True in a browser whose window is wide enough for the two-pane layout; false on the server. */
+export function isDesktopWindow(): boolean {
+	return typeof matchMedia === 'function' && matchMedia(DESKTOP_QUERY).matches;
+}

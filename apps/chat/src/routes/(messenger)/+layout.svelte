@@ -10,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { DESKTOP_QUERY, paneKindOf, railTabFor, type RailTab } from '$lib/desktopLayout';
+	import { DESKTOP_QUERY, isDesktopWindow, paneKindOf, railTabFor, type RailTab } from '$lib/desktopLayout';
 	import { SCREEN } from '$lib/screens';
 	import ChatList from '$lib/components/messenger/ChatList.svelte';
 	import CommunityList from '$lib/components/messenger/CommunityList.svelte';
@@ -20,6 +20,12 @@
 	let { children, data } = $props();
 
 	const kind = $derived(paneKindOf(page.route.id));
+
+	// On desktop the side list is the /chats and /communities screen, so the
+	// page itself is not mounted at all (no second list, bell or tab bar).
+	// Starts from the real window, so a wide reload never mounts it first.
+	let wide = $state(isDesktopWindow());
+	const showPage = $derived(!(kind === 'list' && wide));
 	// A conversation does not say which list I came from: keep the last tab.
 	let lastTab: RailTab = $state('chats');
 	const routeTab = $derived(railTabFor(page.route.id));
@@ -33,7 +39,9 @@
 	// A phone-sized window that grows wide had no side lists loaded: ask for them.
 	onMount(() => {
 		const media = matchMedia(DESKTOP_QUERY);
+		wide = media.matches;
 		const onChange = () => {
+			wide = media.matches;
 			if (media.matches && !data.side) void invalidate(SCREEN);
 		};
 		media.addEventListener('change', onChange);
@@ -54,7 +62,7 @@
 				{/if}
 			{/if}
 		</div>
-		<div class="panes__slot">{@render children()}</div>
+		<div class="panes__slot">{#if showPage}{@render children()}{/if}</div>
 		<div class="panes__welcome"><DesktopWelcome /></div>
 	</div>
 {:else}

@@ -89,5 +89,8 @@
   "This message was deleted": "این پیام حذف شد",
   "Delete this message?": "این پیام حذف شود؟",
   "Cancel": "لغو",
-  "The message was not deleted. Try again.": "پیام حذف نشد. دوباره تلاش کنید."
+  "The message was not deleted. Try again.": "پیام حذف نشد. دوباره تلاش کنید.",
+  "Notifications for these replies": "اعلان‌های این پاسخ‌ها",
+  "Once a day": "روزی یک بار",
+  "Could not save. Try again.": "ذخیره نشد. دوباره تلاش کنید."
 }

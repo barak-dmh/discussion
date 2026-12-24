@@ -89,5 +89,8 @@
   "This message was deleted": "Dit bericht is verwijderd",
   "Delete this message?": "Dit bericht verwijderen?",
   "Cancel": "Annuleren",
-  "The message was not deleted. Try again.": "Het bericht is niet verwijderd. Probeer het opnieuw."
+  "The message was not deleted. Try again.": "Het bericht is niet verwijderd. Probeer het opnieuw.",
+  "Notifications for these replies": "Meldingen voor deze reacties",
+  "Once a day": "Eén keer per dag",
+  "Could not save. Try again.": "Opslaan is mislukt. Probeer het opnieuw."
 }

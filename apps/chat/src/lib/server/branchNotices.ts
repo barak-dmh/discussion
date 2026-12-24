@@ -1,19 +1,35 @@
 /**
  * Tells people about a new reply in a branch, for a developer's own Firebase
  * project. Same rule and same data as Freedi-app's functions, which do this on
- * the shared projects: it is for whoever wrote the message or replied to it.
+ * the shared projects: it is for whoever wrote the message, replied to it or
+ * follows it, unless they turned this branch off with its bell.
  */
 import { Collections, NotificationTriggerType, SourceApp } from '@freedi/shared-types';
-import type { NotificationType, Statement } from '@freedi/shared-types';
+import type { NotificationType, Statement, StatementSubscription } from '@freedi/shared-types';
+import { branchFollowState } from '$lib/groups/branchFollow';
 import { branchPath } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
 import { othersIn, pushBody, pushTo, settingsOf } from './groupPush';
 
 export async function notifyBranch(reply: Statement, root: Statement): Promise<void> {
-	const replies = await adminDb.collection(Collections.statements).where('parentId', '==', root.statementId).get();
+	const [replies, follows] = await Promise.all([
+		adminDb.collection(Collections.statements).where('parentId', '==', root.statementId).get(),
+		adminDb.collection(Collections.statementsSubscribe).where('statementId', '==', root.statementId).get(),
+	]);
+	const now = Date.now();
+	const followOf = new Map(
+		follows.docs.map((d) => d.data() as StatementSubscription).map((sub) => [sub.userId, sub] as const),
+	);
 	const inBranch = new Set([root.creatorId, ...replies.docs.map((d) => (d.data() as Statement).creatorId)]);
 	// Whoever left the group hears nothing more from it.
-	const members = (await othersIn(root.parentId, reply.creatorId)).filter((sub) => inBranch.has(sub.userId));
+	const members = (await othersIn(root.parentId, reply.creatorId))
+		.filter(({ userId }) => {
+			const state = branchFollowState(followOf.get(userId), inBranch.has(userId), now);
+
+			return state !== 'off' && state !== 'none';
+		})
+		// The choice made for the branch decides about the push, not the group's.
+		.map((sub) => followOf.get(sub.userId) ?? sub);
 	if (members.length === 0) return;
 	const settings = await settingsOf(members.map((sub) => sub.userId));
 

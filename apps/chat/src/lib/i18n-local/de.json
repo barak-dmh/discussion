@@ -89,5 +89,8 @@
   "This message was deleted": "Diese Nachricht wurde gelöscht",
   "Delete this message?": "Diese Nachricht löschen?",
   "Cancel": "Abbrechen",
-  "The message was not deleted. Try again.": "Die Nachricht wurde nicht gelöscht. Versuche es erneut."
+  "The message was not deleted. Try again.": "Die Nachricht wurde nicht gelöscht. Versuche es erneut.",
+  "Notifications for these replies": "Benachrichtigungen zu diesen Antworten",
+  "Once a day": "Einmal am Tag",
+  "Could not save. Try again.": "Speichern fehlgeschlagen. Versuche es erneut."
 }

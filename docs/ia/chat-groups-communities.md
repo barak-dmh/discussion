@@ -136,6 +136,7 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - **`parents` holds only the message, not the group.** Freedi's functions add one unread message at every id in `parents`, and a branch reply must not make the whole group unread. So a query on `parents` of the group does not find branch replies; go through `parentId`.
 - The number of replies is the message's own `descendantMessageCount`.
 - Notices go to whoever wrote the message or replied to it. On the shared projects Freedi's functions do this already; on a developer's own project, `branchNotices.ts` does. Leaving the group ends them.
+- **Bell in the branch's bar** (2026-12-24): Instant (the default), Once a day or Off, for that branch only. Saved as `notificationFrequency` on the person's subscription to the message, through `/api/branch-follow`. Once a day holds push and email for Freedi's daily summary; the notice inside the app still comes at once. A developer's own project has no daily summary, so there it only stops the push.
 - Freedi's notices and pushes link to `/q/<id>` and `/statement/<id>`; both lead to the right group or branch.
 
 ## 11. Editing a message (2026-12-24)

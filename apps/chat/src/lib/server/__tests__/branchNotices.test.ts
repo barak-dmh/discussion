@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { replies, notices, settings, group, pushTo } = vi.hoisted(() => ({
+const { replies, follows, notices, settings, group, pushTo } = vi.hoisted(() => ({
 	replies: [] as { creatorId: string }[],
+	follows: [] as Record<string, unknown>[],
 	notices: [] as Record<string, unknown>[],
 	settings: new Map<string, unknown>(),
 	group: [] as string[],
@@ -11,7 +12,9 @@ const { replies, notices, settings, group, pushTo } = vi.hoisted(() => ({
 vi.mock('../firebaseAdmin', () => ({
 	adminDb: {
 		collection: () => ({
-			where: () => ({ get: async () => ({ docs: replies.map((r) => ({ data: () => r })) }) }),
+			where: (field: string) => ({
+				get: async () => ({ docs: (field === 'parentId' ? replies : follows).map((r) => ({ data: () => r })) }),
+			}),
 			doc: (id: string) => id,
 		}),
 		batch: () => ({ set: (_id: string, notice: Record<string, unknown>) => notices.push(notice), commit: async () => {} }),
@@ -35,6 +38,7 @@ describe('notifyBranch', () => {
 	beforeEach(() => {
 		notices.length = 0;
 		settings.clear();
+		follows.length = 0;
 		pushTo.mockClear();
 		replies.splice(0, Infinity, { creatorId: 'early' }, { creatorId: 'writer' }, { creatorId: 'left' });
 		group.splice(0, Infinity, 'author', 'early', 'writer', 'bystander');
@@ -52,6 +56,30 @@ describe('notifyBranch', () => {
 		settings.set('early', { defaultChannels: { inApp: false } });
 		await notifyBranch(reply('writer'), ROOT);
 		expect(told()).toEqual([]);
+	});
+
+	it('leaves out whoever turned the branch off or stopped following it', async () => {
+		follows.push(
+			{ userId: 'author', notificationFrequency: 'none' },
+			{ userId: 'early', getInAppNotification: false },
+		);
+		await notifyBranch(reply('writer'), ROOT);
+		expect(told()).toEqual([]);
+		expect(pushTo).not.toHaveBeenCalled();
+	});
+
+	it('tells a member who follows without having replied, but nobody outside the group', async () => {
+		follows.push({ userId: 'bystander', getInAppNotification: true }, { userId: 'left', getInAppNotification: true });
+		await notifyBranch(reply('writer'), ROOT);
+		expect(told()).toEqual(['author', 'early', 'bystander']);
+	});
+
+	it('keeps the notice in the app for once a day, and lets that choice decide the push', async () => {
+		const daily = { userId: 'author', notificationFrequency: 'daily', getPushNotification: true };
+		follows.push(daily);
+		await notifyBranch(reply('writer'), ROOT);
+		expect(told()).toEqual(['author', 'early']);
+		expect(pushTo.mock.calls[0][0][0]).toBe(daily);
 	});
 
 	it('is silent when an author replies to themselves alone', async () => {

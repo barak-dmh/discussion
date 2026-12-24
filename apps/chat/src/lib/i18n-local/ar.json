@@ -89,5 +89,8 @@
   "This message was deleted": "تم حذف هذه الرسالة",
   "Delete this message?": "حذف هذه الرسالة؟",
   "Cancel": "إلغاء",
-  "The message was not deleted. Try again.": "لم تُحذف الرسالة. حاول مرة أخرى."
+  "The message was not deleted. Try again.": "لم تُحذف الرسالة. حاول مرة أخرى.",
+  "Notifications for these replies": "إشعارات هذه الردود",
+  "Once a day": "مرة في اليوم",
+  "Could not save. Try again.": "تعذّر الحفظ. حاول مرة أخرى."
 }

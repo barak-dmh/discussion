@@ -121,7 +121,7 @@
 		{/if}
 
 		<section class="community__card">
-			<InviteLink path={`/c/${data.community.statementId}`} />
+			<InviteLink statementId={data.community.statementId} name={data.community.statement} />
 			<form method="POST" action="?/leave">
 				<RowButton icon="exit" label={$t('Exit community')} danger submit />
 			</form>

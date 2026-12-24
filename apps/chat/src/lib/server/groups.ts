@@ -221,7 +221,7 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 	};
 }
 
-async function countMembers(statementId: string): Promise<number> {
+export async function countMembers(statementId: string): Promise<number> {
 	const snap = await withTimeout(
 		adminDb
 			.collection(SUBSCRIPTIONS)

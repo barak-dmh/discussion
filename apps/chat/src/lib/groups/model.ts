@@ -132,6 +132,26 @@ export function canReact(
 	return isActiveRole(roleAtGroup) || isAdminRole(roleAtCommunity);
 }
 
+/**
+ * May this person hand out a link that lets people in without waiting? Every
+ * door the link opens (the community, and the group when it is to a group) must
+ * be one they could open anyway: an open one from inside, or as its admin.
+ */
+export function canInviteDirectly(
+	community: Pick<Statement, 'membership'>,
+	roleAtCommunity: Role | undefined | null,
+	group?: Pick<Statement, 'membership' | 'statementId' | 'parentId'> | null,
+	roleAtGroup?: Role | undefined | null,
+): boolean {
+	if (roleAtCommunity === Role.banned || roleAtGroup === Role.banned) return false;
+	if (isAdminRole(roleAtCommunity)) return !group || !isAnnouncements(group);
+	if (!isActiveRole(roleAtCommunity) || policyOf(community) === JoinPolicy.approval) return false;
+	if (!group) return true;
+	if (isAnnouncements(group)) return false;
+
+	return isAdminRole(roleAtGroup) || (isActiveRole(roleAtGroup) && policyOf(group) === JoinPolicy.open);
+}
+
 /** v1: only community admins create groups in it. [guess, see spec §7 Q4] */
 export function canCreateGroup(roleAtCommunity: Role | undefined | null): boolean {
 	return isAdminRole(roleAtCommunity);

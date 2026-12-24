@@ -165,3 +165,13 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - A vote is not a message: no unread count, no change of order in the chat list, no notice. (Freedi's rating notices are only for options.)
 - `POST /g/[id]/vote` gets the vote itself, not a toggle, so a request that arrives twice changes nothing.
 - Editing a message keeps its votes.
+
+## 12. Invite links and QR codes (2026-12-24)
+
+"Invite with a link or QR code" (community screen, group info) shows a QR code, the link, Share, Copy and, for admins, Reset.
+
+- `/join/[token]` shows what the link is to. One press signs in with Google when needed and joins.
+- **An invite is the approval.** It lets people straight in, also where joining needs an admin. An invite to a group joins its community and Announcements too, and approves requests that were waiting. A ban is never undone.
+- **Who gets such a link** (`canInviteDirectly`): someone who could let people in anyway. A community admin always; a member only when everything the link opens is open. Others get the plain `/c/<id>` or `/g/<id>` link, where people ask to join.
+- One link per community or group, with no end date, until an admin resets it. Then the old link and QR stop working.
+- Stored in `chatInvites/{statementId}`: written and read only by the server, because the token is the permission. The older `/invite/[token]` is for private question pages.

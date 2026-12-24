@@ -1,18 +1,22 @@
 <!--
-  Owns the live notification listener, the foreground-push handler and the live
-  unread counters (chat list, Chats tab, app icon) for the signed-in user. Renders nothing. Mounted once by the root layout so it keeps
+  Owns the live notification listener, the foreground-push handler, the toast for
+  each new group message and the live unread counters (chat list, Chats tab, app
+  icon) for the signed-in user. Renders nothing. Mounted once by the root layout so it keeps
   running on every screen, whichever header that screen shows.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { readingGroup, refreshBadge } from '$lib/badge';
+	import { isAnnouncements } from '$lib/groups/model';
+	import { messageNews } from '$lib/groups/newMessages';
 	import { watchGroups } from '$lib/groups/watchGroups';
-	import { listenForPush, subscribeToNotifications } from '$lib/notifications';
-	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
-	import type { NotificationType } from '@freedi/shared-types';
+	import { inAppAllowed, listenForPush, subscribeToNotifications } from '$lib/notifications';
+	import { getPermission, getSubscriptionState, isStandalone, registerQuietly } from '$lib/push';
+	import { dismissToastsFor, pushToast } from '$lib/stores/notifications';
+	import type { NotificationType, SimpleStatement, Statement } from '@freedi/shared-types';
 
 	let { uid, seed = [] }: { uid: string; seed?: NotificationType[] } = $props();
 
@@ -25,6 +29,8 @@
 	let changeTimer: ReturnType<typeof setTimeout> | undefined;
 	let gone = false;
 	let listIsOld = false;
+	const newsIn = messageNews(untrack(() => uid));
+	let announcing: Promise<void> = Promise.resolve();
 
 	/** Refresh the total, and follow any group I joined or left since last time. */
 	async function refresh() {
@@ -35,8 +41,44 @@
 		stopWatching = watchGroups(groupIds, onGroupChange);
 	}
 
-	function onGroupChange(groupId: string) {
+	/** A toast for a new message, unless its conversation is on screen. */
+	async function announce(group: Statement, message: SimpleStatement) {
+		const targetPath = `/g/${group.statementId}`;
+		if (page.url.pathname === targetPath || !(await inAppAllowed())) return;
+		// Signed out, or opened the group, while waiting for the answer.
+		if (gone || page.url.pathname === targetPath) return;
+		const sender = message.creator?.displayName;
+		pushToast({
+			title: isAnnouncements(group) ? $t('Announcements') : group.statement,
+			body: sender ? `${sender}: ${message.statement}` : message.statement,
+			targetPath,
+		});
+	}
+
+	/** A toast for a new notice, e.g. an answer to a question I follow. */
+	async function announceNotice(notice: NotificationType) {
+		const { parentId, creatorName, text } = notice;
+		// The shared projects also write a notice for every group message: that one has its toast.
+		const seen = () => gone || watched.split(',').includes(parentId) || page.url.pathname.endsWith(`/${parentId}`);
+		if (seen() || !(await inAppAllowed())) return;
+		// Followed for a daily or weekly summary: it waits in the notification center.
+		if (['daily', 'weekly', 'muted'].includes(await getSubscriptionState(parentId)) || seen()) return;
+		pushToast({
+			title: notice.parentStatement ?? $t('New activity'),
+			body: creatorName ? `${creatorName}: ${text}` : text,
+			targetPath: notice.targetPath ?? `/q/${parentId}`,
+		});
+	}
+
+	function onNotice(notice: NotificationType) {
+		announcing = announcing.then(() => announceNotice(notice));
+	}
+
+	function onGroupChange(groupId: string, group: Statement | undefined) {
 		listIsOld = true;
+		const message = group && newsIn(group);
+		// One after the other, so that the newest message is the one that stays.
+		if (message) announcing = announcing.then(() => announce(group, message));
 		// I am reading it right now: the page watches this group too, marks it seen and refreshes.
 		if (readingGroup() === groupId) return;
 		clearTimeout(changeTimer);
@@ -59,6 +101,7 @@
 	}
 
 	afterNavigate(({ to }) => {
+		if (to) dismissToastsFor(to.url.pathname);
 		void refresh();
 		if (!listIsOld || to?.url.pathname !== '/chats') return;
 		listIsOld = false;
@@ -70,13 +113,13 @@
 	}
 
 	onMount(() => {
-		const stopList = subscribeToNotifications(uid, seed);
+		const stopList = subscribeToNotifications(uid, seed, onNotice);
 
-		// If push was already granted in a previous session, surface foreground
-		// messages as toasts even before the user opens the center.
+		// If push was already granted in a previous session, refresh the
+		// counters on every push even before the user opens the center.
 		let stopFg: (() => void) | undefined;
 		if (getPermission() === 'granted') {
-			void listenForPush($t('New activity')).then((fn) => (stopFg = fn));
+			void listenForPush().then((fn) => (stopFg = fn));
 			void registerQuietly();
 		}
 

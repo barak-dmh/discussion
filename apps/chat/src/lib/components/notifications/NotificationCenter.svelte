@@ -52,7 +52,7 @@
 		const result = await enablePush();
 		if (result.ok) {
 			pushState = 'granted';
-			void listenForPush($t('New activity'));
+			void listenForPush();
 		} else if (result.reason === 'permission-denied') {
 			pushState = 'denied';
 		} else if (result.reason === 'ios-needs-install') {

@@ -13,7 +13,7 @@ export const notifications = writable<NotificationType[]>([]);
 /** Unread count drives the bell badge. */
 export const unreadCount = derived(notifications, ($n) => $n.filter((x) => !x.read).length);
 
-/** Transient foreground toasts (a push that arrived while the tab is focused). */
+/** Pop-ups inside the app: a new group message, or a new notice. */
 export interface Toast {
 	id: string;
 	title: string;
@@ -69,13 +69,21 @@ export function unreadIds(): string[] {
 		.map((n) => n.notificationId);
 }
 
+const MAX_TOASTS = 3;
 let toastSeq = 0;
+/** A newer toast for the same screen takes the place of the older one. */
 export function pushToast(toast: Omit<Toast, 'id'>): void {
 	const id = `toast-${++toastSeq}`;
-	toasts.update((list) => [...list, { ...toast, id }]);
+	toasts.update((list) =>
+		[...list.filter((t) => !t.targetPath || t.targetPath !== toast.targetPath), { ...toast, id }].slice(-MAX_TOASTS),
+	);
 }
 export function dismissToast(id: string): void {
 	toasts.update((list) => list.filter((t) => t.id !== id));
+}
+/** That screen is open now, so its toast has nothing more to say. */
+export function dismissToastsFor(path: string): void {
+	toasts.update((list) => (list.some((t) => t.targetPath === path) ? list.filter((t) => t.targetPath !== path) : list));
 }
 
 function sortByCreatedDesc(list: NotificationType[]): NotificationType[] {

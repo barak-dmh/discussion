@@ -3,6 +3,7 @@
 
 	let {
 		href,
+		onclick,
 		title,
 		subtitle,
 		danger = false,
@@ -10,6 +11,8 @@
 		trailing,
 	}: {
 		href?: string;
+		/** Makes the row a button. */
+		onclick?: () => void;
 		title: string;
 		subtitle?: string | null;
 		danger?: boolean;
@@ -31,6 +34,8 @@
 
 {#if href}
 	<a class="list-row list-row--link" class:list-row--danger={danger} {href}>{@render body()}</a>
+{:else if onclick}
+	<button type="button" class="list-row list-row--link list-row--button" class:list-row--danger={danger} {onclick}>{@render body()}</button>
 {:else}
 	<div class="list-row" class:list-row--danger={danger}>{@render body()}</div>
 {/if}
@@ -46,6 +51,14 @@
 		&--link:hover {
 			text-decoration: none;
 			background: var(--chat-row-hover);
+		}
+		&--button {
+			width: 100%;
+			border: none;
+			background: none;
+			font: inherit;
+			text-align: start;
+			cursor: pointer;
 		}
 		&--danger {
 			color: var(--critique);

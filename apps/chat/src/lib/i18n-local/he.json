@@ -114,5 +114,17 @@
   "You cannot join this group": "אי אפשר להצטרף לקבוצה הזאת",
   "Failed to join": "ההצטרפות נכשלה",
   "Message sound": "צליל הודעה",
-  "Play a short sound for new messages while the app is open on this device": "להשמיע צליל קצר כשמגיעות הודעות והאפליקציה פתוחה במכשיר הזה"
+  "Play a short sound for new messages while the app is open on this device": "להשמיע צליל קצר כשמגיעות הודעות והאפליקציה פתוחה במכשיר הזה",
+  "Change group name": "שינוי שם הקבוצה",
+  "Change community name": "שינוי שם הקהילה",
+  "The name was not changed. Try again.": "השם לא שונה. נסו שוב.",
+  "The change was not saved. Try again.": "השינוי לא נשמר. נסו שוב.",
+  "Community admin": "מנהל/ת הקהילה",
+  "Make group admin": "מינוי לניהול הקבוצה",
+  "Make community admin": "מינוי לניהול הקהילה",
+  "Dismiss as admin": "הסרה מתפקיד הניהול",
+  "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "שם הקבוצה שונה על ידי {{name}} מ\"{{from}}\" ל\"{{to}}\"",
+  "You changed the group name from \"{{from}}\" to \"{{to}}\"": "שינית את שם הקבוצה מ\"{{from}}\" ל\"{{to}}\"",
+  "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "שם הקהילה שונה על ידי {{name}} מ\"{{from}}\" ל\"{{to}}\"",
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "שינית את שם הקהילה מ\"{{from}}\" ל\"{{to}}\""
 }

@@ -114,5 +114,17 @@
   "You cannot join this group": "No puedes unirte a este grupo",
   "Failed to join": "No se pudo unir",
   "Message sound": "Sonido de mensajes",
-  "Play a short sound for new messages while the app is open on this device": "Reproducir un sonido corto con los mensajes nuevos mientras la aplicación está abierta en este dispositivo"
+  "Play a short sound for new messages while the app is open on this device": "Reproducir un sonido corto con los mensajes nuevos mientras la aplicación está abierta en este dispositivo",
+  "Change group name": "Cambiar el nombre del grupo",
+  "Change community name": "Cambiar el nombre de la comunidad",
+  "The name was not changed. Try again.": "No se cambió el nombre. Inténtalo de nuevo.",
+  "The change was not saved. Try again.": "No se guardó el cambio. Inténtalo de nuevo.",
+  "Community admin": "Admin. de la comunidad",
+  "Make group admin": "Hacer admin. del grupo",
+  "Make community admin": "Hacer admin. de la comunidad",
+  "Dismiss as admin": "Quitar como admin.",
+  "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "{{name}} cambió el nombre del grupo de «{{from}}» a «{{to}}»",
+  "You changed the group name from \"{{from}}\" to \"{{to}}\"": "Cambiaste el nombre del grupo de «{{from}}» a «{{to}}»",
+  "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "{{name}} cambió el nombre de la comunidad de «{{from}}» a «{{to}}»",
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Cambiaste el nombre de la comunidad de «{{from}}» a «{{to}}»"
 }

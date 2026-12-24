@@ -114,5 +114,17 @@
   "You cannot join this group": "نمی‌توانید به این گروه بپیوندید",
   "Failed to join": "پیوستن ناموفق بود",
   "Message sound": "صدای پیام",
-  "Play a short sound for new messages while the app is open on this device": "پخش صدایی کوتاه برای پیام‌های جدید وقتی برنامه در این دستگاه باز است"
+  "Play a short sound for new messages while the app is open on this device": "پخش صدایی کوتاه برای پیام‌های جدید وقتی برنامه در این دستگاه باز است",
+  "Change group name": "تغییر نام گروه",
+  "Change community name": "تغییر نام انجمن",
+  "The name was not changed. Try again.": "نام تغییر نکرد. دوباره تلاش کنید.",
+  "The change was not saved. Try again.": "تغییر ذخیره نشد. دوباره تلاش کنید.",
+  "Community admin": "مدیر انجمن",
+  "Make group admin": "تعیین به‌عنوان مدیر گروه",
+  "Make community admin": "تعیین به‌عنوان مدیر انجمن",
+  "Dismiss as admin": "برکناری از مدیریت",
+  "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "{{name}} نام گروه را از «{{from}}» به «{{to}}» تغییر داد",
+  "You changed the group name from \"{{from}}\" to \"{{to}}\"": "شما نام گروه را از «{{from}}» به «{{to}}» تغییر دادید",
+  "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "{{name}} نام انجمن را از «{{from}}» به «{{to}}» تغییر داد",
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "شما نام انجمن را از «{{from}}» به «{{to}}» تغییر دادید"
 }

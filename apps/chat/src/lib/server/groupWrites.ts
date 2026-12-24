@@ -60,7 +60,7 @@ function toUser(user: SessionUser): User {
 	};
 }
 
-function cleanName(name: string): string {
+export function cleanName(name: string): string {
 	const trimmed = name.trim();
 	if (!trimmed) throw error(400, 'Name cannot be empty');
 	if (trimmed.length > MAX_NAME_LENGTH) throw error(400, 'Name is too long');

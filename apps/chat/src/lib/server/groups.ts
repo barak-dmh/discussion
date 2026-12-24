@@ -185,6 +185,8 @@ export interface CommunityLoad {
 	canCreateGroup: boolean;
 	groups: CommunityGroupRow[];
 	waiting: StatementSubscription[];
+	/** Empty for someone who is not a member. */
+	members: MemberSummary[];
 	memberCount: number;
 }
 
@@ -198,7 +200,7 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 
 	// A non-member sees the community card and a Join button, never its groups.
 	if (!isActiveRole(role)) {
-		return { community, role, policy, canCreateGroup: false, groups: [], waiting: [], memberCount: await countMembers(id) };
+		return { community, role, policy, canCreateGroup: false, groups: [], waiting: [], members: [], memberCount: await countMembers(id) };
 	}
 
 	const snap = await withTimeout(
@@ -221,7 +223,7 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 			return lastActivityOf(b.group) - lastActivityOf(a.group);
 		});
 
-	const waiting = isAdminRole(role) ? await waitingFor(id) : [];
+	const { active, waiting } = await membersOf(id);
 
 	return {
 		community,
@@ -229,8 +231,10 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 		policy,
 		canCreateGroup: canCreateGroup(role),
 		groups,
-		waiting,
-		memberCount: await countMembers(id),
+		waiting: isAdminRole(role) ? waiting : [],
+		// When each person last read is nobody else's business here.
+		members: sortMembers(active, uid).map((member) => ({ ...member, lastRead: 0 })),
+		memberCount: active.length,
 	};
 }
 
@@ -246,19 +250,6 @@ export async function countMembers(statementId: string): Promise<number> {
 	);
 
 	return snap.data().count;
-}
-
-async function waitingFor(statementId: string): Promise<StatementSubscription[]> {
-	const snap = await withTimeout(
-		adminDb
-			.collection(SUBSCRIPTIONS)
-			.where('statementId', '==', statementId)
-			.where('role', '==', Role.waiting)
-			.get(),
-		'waiting members',
-	);
-
-	return snap.docs.map((d) => d.data() as StatementSubscription);
 }
 
 export interface GroupLoad {

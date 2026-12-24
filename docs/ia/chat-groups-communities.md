@@ -166,7 +166,7 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - `POST /g/[id]/vote` gets the vote itself, not a toggle, so a request that arrives twice changes nothing.
 - Editing a message keeps its votes.
 
-## 12. Invite links and QR codes (2026-12-24)
+## 14. Invite links and QR codes (2026-12-24)
 
 "Invite with a link or QR code" (community screen, group info) shows a QR code, the link, Share, Copy and, for admins, Reset.
 

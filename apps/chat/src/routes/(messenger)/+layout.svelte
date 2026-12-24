@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { t } from '$lib/i18n';
 	import { DESKTOP_QUERY, isDesktopWindow, paneKindOf, railTabFor, type RailTab } from '$lib/desktopLayout';
 	import { SCREEN } from '$lib/screens';
 	import ChatList from '$lib/components/messenger/ChatList.svelte';
@@ -49,6 +50,11 @@
 		return () => media.removeEventListener('change', onChange);
 	});
 </script>
+
+<!-- On desktop the list page that names the tab is not mounted: name it here. -->
+<svelte:head>
+	{#if kind && !showPage}<title>{tab === 'communities' ? $t('Communities') : $t('Chats')}</title>{/if}
+</svelte:head>
 
 {#if kind}
 	<div class="panes" data-kind={kind}>

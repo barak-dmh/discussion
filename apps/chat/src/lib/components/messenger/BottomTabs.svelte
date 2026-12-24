@@ -31,6 +31,11 @@
 		padding: var(--space-xs) 0 calc(var(--space-xs) + env(safe-area-inset-bottom));
 		background: var(--chat-bar);
 		border-top: 1px solid var(--chat-divider);
+
+		// The desktop layout has the icon rail instead.
+		@media (min-width: 900px) {
+			display: none;
+		}
 	}
 	.bottom-tabs__tab {
 		display: grid;

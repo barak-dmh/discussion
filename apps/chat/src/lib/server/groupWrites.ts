@@ -378,6 +378,17 @@ async function belongsTo(groupId: string, message: Statement): Promise<boolean> 
 	return message.parentId === groupId || (await getStatement(message.parentId))?.parentId === groupId;
 }
 
+/** A message that this person may react to or vote on, or an error. */
+export async function messageToRespondTo(user: SessionUser, groupId: string, messageId: string): Promise<Statement> {
+	const [group, message] = await Promise.all([getStatement(groupId), getStatement(messageId)]);
+	if (!group || !isGroup(group) || group.hide) throw error(404, 'Group not found');
+	const { role, communityRole, readable } = await readAccessOf(group, group.parentId, user.uid);
+	if (!readable || !canReact(role, communityRole)) throw error(403, 'You cannot react in this group');
+	if (!message || !isMessage(message) || !(await belongsTo(groupId, message))) throw error(404, 'Message not found');
+
+	return message;
+}
+
 /** Sets this person's reaction on a message, or removes it when `emoji` is null. */
 export async function setReaction(
 	user: SessionUser,
@@ -385,11 +396,7 @@ export async function setReaction(
 	messageId: string,
 	emoji: string | null,
 ): Promise<void> {
-	const [group, message] = await Promise.all([getStatement(groupId), getStatement(messageId)]);
-	if (!group || !isGroup(group) || group.hide) throw error(404, 'Group not found');
-	const { role, communityRole, readable } = await readAccessOf(group, group.parentId, user.uid);
-	if (!readable || !canReact(role, communityRole)) throw error(403, 'You cannot react in this group');
-	if (!message || !isMessage(message) || !(await belongsTo(groupId, message))) throw error(404, 'Message not found');
+	await messageToRespondTo(user, groupId, messageId);
 
 	// Only this person's entry is written, so people reacting at once don't undo each other.
 	// Read again in the transaction: a message deleted a moment ago must not get reactions back.

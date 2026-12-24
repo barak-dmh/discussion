@@ -92,5 +92,11 @@
   "The message was not deleted. Try again.": "No se eliminó el mensaje. Inténtalo de nuevo.",
   "Notifications for these replies": "Notificaciones de estas respuestas",
   "Once a day": "Una vez al día",
-  "Could not save. Try again.": "No se pudo guardar. Inténtalo de nuevo."
+  "Could not save. Try again.": "No se pudo guardar. Inténtalo de nuevo.",
+  "I agree": "De acuerdo",
+  "I disagree": "En desacuerdo",
+  "Agree: {{count}}": "De acuerdo: {{count}}",
+  "Disagree: {{count}}": "En desacuerdo: {{count}}",
+  "Your vote": "Tu voto",
+  "Your vote was not saved. Try again.": "Tu voto no se guardó. Inténtalo de nuevo."
 }

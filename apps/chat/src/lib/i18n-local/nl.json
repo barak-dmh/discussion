@@ -92,5 +92,11 @@
   "The message was not deleted. Try again.": "Het bericht is niet verwijderd. Probeer het opnieuw.",
   "Notifications for these replies": "Meldingen voor deze reacties",
   "Once a day": "Eén keer per dag",
-  "Could not save. Try again.": "Opslaan is mislukt. Probeer het opnieuw."
+  "Could not save. Try again.": "Opslaan is mislukt. Probeer het opnieuw.",
+  "I agree": "Eens",
+  "I disagree": "Oneens",
+  "Agree: {{count}}": "Eens: {{count}}",
+  "Disagree: {{count}}": "Oneens: {{count}}",
+  "Your vote": "Jouw stem",
+  "Your vote was not saved. Try again.": "Je stem is niet opgeslagen. Probeer het opnieuw."
 }

@@ -9,6 +9,8 @@
 	import { layoutConversation } from '$lib/groups/conversation';
 	import { dayChip } from '$lib/groups/dates';
 	import { MessageReactions } from '$lib/groups/messageReactions.svelte';
+	import { MessageVotes } from '$lib/groups/messageVotes.svelte';
+	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
 	import { pendingMessage } from '$lib/groups/pending';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
@@ -61,6 +63,10 @@
 		() => groupId,
 		() => data.uid,
 	);
+	const votes = new MessageVotes(
+		() => groupId,
+		() => data.myVotes,
+	);
 
 	async function scrollToEnd() {
 		await tick();
@@ -86,18 +92,21 @@
 		replyTo = null;
 		own.reset();
 		reactions.reset();
+		votes.reset();
 		following = true;
 		scrollToEnd();
 		const stopReplies = subscribeToGroupMessages({ statementId: id, accessScope }, (next) => {
 			live = next;
 			updateScreen(`b/${id}`, (branch) => ({ ...branch, replies: next }));
 			reactions.forgetConfirmed(liveRoot ? [liveRoot, ...next] : next);
+			votes.forgetCounted(next);
 			if (following) scrollToEnd();
 		});
 		const stopRoot = watchGroups([id], (_, message) => {
 			if (!message) return;
 			liveRoot = message;
 			reactions.forgetConfirmed([message, ...(live ?? [])]);
+			votes.forgetCounted([message]);
 		});
 
 		return () => {
@@ -139,6 +148,9 @@
 		onDelete={data.canPost && !waiting && message.creatorId === data.uid ? own.askDelete : undefined}
 		onQuoteClick={jumpTo}
 	/>
+	{#if !message.deletedAt}
+		<VoteCount counts={votes.counts(message)} vote={votes.mine(message)} mine={message.creatorId === data.uid} />
+	{/if}
 {/snippet}
 
 <AppBar title={$t('Replies to the message')} subtitle={root.deletedAt ? $t('This message was deleted') : root.statement} backHref={`/g/${groupId}`}>
@@ -169,7 +181,7 @@
 
 <DeleteMessage bind:message={own.deleting} />
 
-<ReactionLayer {reactions} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? own.startEdit : undefined} onDelete={data.canPost ? own.askDelete : undefined} />
+<ReactionLayer {reactions} {votes} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? own.startEdit : undefined} onDelete={data.canPost ? own.askDelete : undefined} />
 
 <footer class="thread__footer">
 	{#if data.canPost}

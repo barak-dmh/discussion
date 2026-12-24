@@ -1,14 +1,17 @@
 <script lang="ts">
-	/** The bar of emojis that opens over a message. The + opens all of them. */
+	/** The bar that opens over a message: agree or disagree, and emojis. The + opens all of them. */
 	import { onMount } from 'svelte';
 	import EmojiPanel from '$lib/components/EmojiPanel.svelte';
 	import { QUICK_REACTIONS } from '$lib/groups/reactions';
+	import { AGREE, DISAGREE, type Vote } from '$lib/groups/votes';
 	import { t } from '$lib/i18n';
 	import Icon from './Icon.svelte';
 
 	let {
 		anchor,
 		mine,
+		vote = 0,
+		onvote,
 		text,
 		branchHref,
 		onedit,
@@ -20,6 +23,10 @@
 		anchor: DOMRect;
 		/** My reaction now, if any. */
 		mine?: string;
+		/** My vote now. */
+		vote?: Vote;
+		/** Agree or disagree. Missing when I may not vote on this message. */
+		onvote?: (vote: Vote) => void;
 		/** The message's words, for Copy. */
 		text: string;
 		/** Opens the replies to this message. Missing when I may not reply there. */
@@ -81,6 +88,16 @@
 	{#if all}
 		<EmojiPanel id="all-reactions" {onpick} {onclose} />
 	{:else}
+		{#if onvote}
+			<div class="picker__votes">
+				<button type="button" aria-pressed={vote === AGREE} onclick={() => onvote(AGREE)}>
+					<Icon name="check" size={18} />{$t('I agree')}
+				</button>
+				<button type="button" aria-pressed={vote === DISAGREE} onclick={() => onvote(DISAGREE)}>
+					<Icon name="close" size={18} />{$t('I disagree')}
+				</button>
+			</div>
+		{/if}
 		<div class="picker__bar">
 			{#each QUICK_REACTIONS as emoji (emoji)}
 				<button
@@ -135,6 +152,41 @@
 	.picker--all {
 		width: min(24rem, calc(100vw - 16px));
 		border-radius: 16px;
+	}
+	.picker__votes {
+		display: flex;
+		gap: 6px;
+		padding: 8px 10px 2px;
+
+		button {
+			flex: 1;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+			min-height: 44px;
+			padding: 0 12px;
+			border: 1px solid color-mix(in srgb, var(--text-body) 18%, transparent);
+			border-radius: var(--radius-pill);
+			background: none;
+			color: var(--text-body);
+			font: inherit;
+			font-size: 0.9rem;
+			cursor: pointer;
+
+			&:hover {
+				background: color-mix(in srgb, var(--text-body) 8%, transparent);
+			}
+			&[aria-pressed='true'] {
+				border-color: var(--chat-unread);
+				color: var(--chat-unread);
+				font-weight: 600;
+			}
+			&:focus-visible {
+				outline: 2px solid var(--chat-unread);
+				outline-offset: -2px;
+			}
+		}
 	}
 	.picker__bar {
 		display: flex;

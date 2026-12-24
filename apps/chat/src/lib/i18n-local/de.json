@@ -112,5 +112,7 @@
   "Ask the person who invited you for a new one.": "Bitte die Person, die dich eingeladen hat, um einen neuen.",
   "Go to my chats": "Zu meinen Chats",
   "You cannot join this group": "Du kannst dieser Gruppe nicht beitreten",
-  "Failed to join": "Beitritt fehlgeschlagen"
+  "Failed to join": "Beitritt fehlgeschlagen",
+  "Message sound": "Nachrichtenton",
+  "Play a short sound for new messages while the app is open on this device": "Einen kurzen Ton für neue Nachrichten abspielen, solange die App auf diesem Gerät geöffnet ist"
 }

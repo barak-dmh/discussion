@@ -112,5 +112,7 @@
   "Ask the person who invited you for a new one.": "Vraag een nieuwe aan degene die je heeft uitgenodigd.",
   "Go to my chats": "Naar mijn chats",
   "You cannot join this group": "Je kunt geen lid worden van deze groep",
-  "Failed to join": "Lid worden is mislukt"
+  "Failed to join": "Lid worden is mislukt",
+  "Message sound": "Berichtgeluid",
+  "Play a short sound for new messages while the app is open on this device": "Een kort geluid afspelen bij nieuwe berichten zolang de app op dit apparaat open is"
 }

@@ -14,6 +14,7 @@
 	import { messageNews } from '$lib/groups/newMessages';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import { noticesReadAt } from '$lib/bell';
+	import { playMessageSound, prepareSound } from '$lib/messageSound';
 	import { listenForPush, markNotificationsRead, subscribeToNotifications } from '$lib/notifications';
 	import { forgetPopUpRules, mayPopUp } from '$lib/popUpRules';
 	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
@@ -50,7 +51,8 @@
 		if (reading() || !(await mayPopUp(group.statementId))) return;
 		// Signed out, or opened the group, while waiting for the answer.
 		if (gone || reading()) return;
-		// Open behind another window: the message is there already.
+		void playMessageSound();
+		// Open behind another window: the message is there already, only the sound calls me back.
 		if (page.url.pathname === targetPath) return;
 		const sender = message.creator?.displayName;
 		pushToast({
@@ -68,6 +70,7 @@
 		const seen = () => gone || watched.split(',').includes(parentId) || (onScreen() && document.hasFocus());
 		// Followed for a daily or weekly summary, or muted: it waits in the notification center.
 		if (seen() || !(await mayPopUp(parentId)) || seen()) return;
+		void playMessageSound();
 		if (onScreen()) return;
 		pushToast({
 			title: notice.parentStatement ?? $t('New activity'),
@@ -133,6 +136,7 @@
 
 	onMount(() => {
 		focused = document.hasFocus();
+		const stopSound = prepareSound();
 		const stopList = subscribeToNotifications(uid, seed, onNotice);
 
 		// If push was already granted in a previous session, refresh the
@@ -148,6 +152,7 @@
 
 		return () => {
 			gone = true;
+			stopSound();
 			clearInterval(poll);
 			clearTimeout(changeTimer);
 			stopWatching?.();

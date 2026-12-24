@@ -112,5 +112,7 @@
   "Ask the person who invited you for a new one.": "از کسی که شما را دعوت کرده پیوند تازه‌ای بخواهید.",
   "Go to my chats": "رفتن به گفتگوهای من",
   "You cannot join this group": "نمی‌توانید به این گروه بپیوندید",
-  "Failed to join": "پیوستن ناموفق بود"
+  "Failed to join": "پیوستن ناموفق بود",
+  "Message sound": "صدای پیام",
+  "Play a short sound for new messages while the app is open on this device": "پخش صدایی کوتاه برای پیام‌های جدید وقتی برنامه در این دستگاه باز است"
 }

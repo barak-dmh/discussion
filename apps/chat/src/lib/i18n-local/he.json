@@ -112,5 +112,7 @@
   "Ask the person who invited you for a new one.": "בקשו קישור חדש ממי שהזמין אתכם.",
   "Go to my chats": "לצ'אטים שלי",
   "You cannot join this group": "אי אפשר להצטרף לקבוצה הזאת",
-  "Failed to join": "ההצטרפות נכשלה"
+  "Failed to join": "ההצטרפות נכשלה",
+  "Message sound": "צליל הודעה",
+  "Play a short sound for new messages while the app is open on this device": "להשמיע צליל קצר כשמגיעות הודעות והאפליקציה פתוחה במכשיר הזה"
 }

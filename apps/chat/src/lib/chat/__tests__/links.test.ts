@@ -116,6 +116,11 @@ describe('links', () => {
 			]);
 		});
 
+		it('drops a long run of closing brackets', () => {
+			expect(urls(`https://a.com/b${')'.repeat(4000)}`)).toEqual(['https://a.com/b']);
+			expect(urls('https://a.com/(b).)."')).toEqual(['https://a.com/(b)']);
+		});
+
 		it('never hides where a link leads', () => {
 			expect(linksIn('[bank.co.il](https://evil.com)')).toEqual([
 				{ type: 'text', text: '[bank.co.il](' },

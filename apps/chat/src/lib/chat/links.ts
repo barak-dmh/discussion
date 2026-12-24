@@ -94,16 +94,22 @@ export function parseMessageSegments(text: string): MessageSegment[] {
 const TYPED_ADDRESS = /(?<![\p{L}\p{N}_@./-])(?:https?:\/\/|www\.[^\s<>.]+\.)[^\s<>]+/giu;
 
 // Also Hebrew and curly quotes, and the invisible direction marks that copying can add.
-const AFTER_ADDRESS = /[.,;:!?'"\]״׳”’»…\u200e\u200f\u202a-\u202e\u2066-\u2069]$/;
+const AFTER_ADDRESS = /[.,;:!?'"\]״׳”’»…\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
 
 function withoutEnding(address: string): string {
-	let url = address;
-	for (;;) {
-		// A closing bracket belongs to the address only when it was opened there.
-		const extraBracket = url.endsWith(')') && url.split(')').length > url.split('(').length;
-		if (!extraBracket && !AFTER_ADDRESS.test(url)) return url;
-		url = url.slice(0, -1);
+	// Counted once: a message can end in thousands of brackets.
+	let extraBrackets = address.split(')').length - address.split('(').length;
+	let end = address.length;
+	for (; end > 0; end--) {
+		const char = address[end - 1];
+		if (char === ')') {
+			// A closing bracket belongs to the address only when it was opened there.
+			if (extraBrackets <= 0) break;
+			extraBrackets--;
+		} else if (!AFTER_ADDRESS.test(char)) break;
 	}
+
+	return address.slice(0, end);
 }
 
 /**

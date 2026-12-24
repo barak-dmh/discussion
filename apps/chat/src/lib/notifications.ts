@@ -7,7 +7,7 @@
  * Reads are live and client-side; WRITES (mark read) go through `/api/notifications`
  * (admin SDK) to keep chat's "all writes server-side" invariant.
  */
-import { Collections, SourceApp, type NotificationSettings, type NotificationType } from '@freedi/shared-types';
+import { Collections, type NotificationType } from '@freedi/shared-types';
 import { refreshBadge } from './badge';
 import { firestoreAuthed } from './firebaseClient';
 import { onForegroundMessage } from './push';
@@ -23,10 +23,16 @@ import {
 /** How many recent notifications to keep live (matches the server list limit). */
 const LIMIT = 50;
 
+/** Unread notices written after `since`, oldest first, so the newest toast stays. */
+export function newNotices(changed: NotificationType[], since: number): NotificationType[] {
+	return changed.filter((n) => n.createdAt > since && !n.read).sort((a, b) => a.createdAt - b.createdAt);
+}
+
 /**
  * Start listening to the signed-in user's notifications. Optionally seed the
  * store first (SSR first paint) so the bell badge is correct before the snapshot
- * resolves. `onNew` gets each notice of this app that arrives from now on.
+ * resolves. `onNew` gets each unread notice that arrives from now on, from
+ * any of the apps (the bell lists them all, and their push used to pop up).
  * Returns an unsubscribe.
  */
 export function subscribeToNotifications(
@@ -53,8 +59,10 @@ export function subscribeToNotifications(
 			);
 
 			// What was there already is not new, nor is an older one that moves up into the list.
+			// The baseline comes from the server: offline, the first answer is the
+			// cache, maybe empty, and then every notice the server holds would look new.
 			let newest: number | null = null;
-			const stop = onSnapshot(q, (snap) => {
+			const stop = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
 				const changed: NotificationType[] = [];
 				const removed: string[] = [];
 				for (const change of snap.docChanges()) {
@@ -64,12 +72,11 @@ export function subscribeToNotifications(
 				}
 				upsertNotifications(changed);
 				removeNotifications(removed);
+				if (snap.metadata.fromCache && newest === null) return;
 				const before = newest;
-				newest = changed.reduce((latest, n) => Math.max(latest, n.createdAt), before ?? 0);
+				newest = Math.max(before ?? 0, ...snap.docs.map((d) => (d.data() as NotificationType).createdAt));
 				if (before === null) return;
-				for (const n of changed.reverse()) {
-					if (n.createdAt > before && !n.read && n.sourceApp === SourceApp.CHAT) onNew?.(n);
-				}
+				for (const n of newNotices(changed, before)) onNew?.(n);
 			});
 
 			if (cancelled) stop();
@@ -92,23 +99,6 @@ export function subscribeToNotifications(
  */
 export function listenForPush(): Promise<() => void> {
 	return onForegroundMessage(() => void refreshBadge());
-}
-
-/**
- * Whether I want pop-ups inside the app. Quiet hours don't count: they are for
- * a phone that lies aside, and here I am using the app. Asked every time, so a
- * change made on any device holds at once. Without an answer: yes, the default.
- */
-export async function inAppAllowed(): Promise<boolean> {
-	try {
-		const res = await fetch('/api/notifications/settings');
-		if (!res.ok) return true;
-		const { settings } = (await res.json()) as { settings: NotificationSettings };
-
-		return !settings.muted && settings.defaultChannels?.inApp !== false;
-	} catch {
-		return true;
-	}
 }
 
 async function postNotifications(body: Record<string, unknown>): Promise<boolean> {

@@ -8,6 +8,7 @@
  * token it minted. Everything here dynamically imports the Firebase SDK so
  * nothing lands in the SSR/first-paint bundle.
  */
+import { forgetPopUpRules } from './popUpRules';
 import type { FirebaseApp } from 'firebase/app';
 import type { Messaging, MessagePayload } from 'firebase/messaging';
 
@@ -353,6 +354,8 @@ export async function setQuestionFrequency(
 	let result = state === 'instant' ? await askAndSendToken(send) : await send();
 	if (!result.ok && state === 'instant') result = await send();
 	if (!result.ok) return { ok: false, reason: result.reason };
+	// The pop-ups inside the app follow this choice too.
+	forgetPopUpRules();
 
 	return { ok: true, state };
 }

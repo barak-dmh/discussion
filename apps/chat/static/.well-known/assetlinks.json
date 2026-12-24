@@ -1,0 +1,12 @@
+[
+	{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "com.wizcol.chat",
+			"sha256_cert_fingerprints": [
+				"39:B5:C9:34:E7:67:75:5F:9A:71:66:52:26:62:E4:3D:06:1D:09:29:6E:85:A8:8E:B2:57:3E:56:C4:1B:35:D9"
+			]
+		}
+	}
+]

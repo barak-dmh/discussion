@@ -129,5 +129,9 @@
   "You changed the community name from \"{{from}}\" to \"{{to}}\"": "غيّرت اسم المجتمع من \"{{from}}\" إلى \"{{to}}\"",
   "mentioned you": "أشار إليك",
   "{{name}} mentioned you": "{{name}} أشار إليك",
-  "Mention someone": "الإشارة إلى شخص"
+  "Mention someone": "الإشارة إلى شخص",
+  "All messages": "كل الرسائل",
+  "Only when I am tagged": "فقط عند الإشارة إليّ",
+  "Nothing": "لا شيء",
+  "Unread messages are always counted. Reply branches have a bell of their own.": "تُحتسب الرسائل غير المقروءة دائمًا. لفروع الردود جرس خاص بها."
 }

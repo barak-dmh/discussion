@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ActionData, PageData } from './$types';
 	import { t, tp } from '$lib/i18n';
+	import GroupLevelChoice from '$lib/components/groups/GroupLevelChoice.svelte';
 	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
 	import InviteLink from '$lib/components/groups/InviteLink.svelte';
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
@@ -50,6 +51,10 @@
 		{#if (isMember || data.isAdmin) && !data.isAnnouncements}<InviteLink statementId={data.group.statementId} name={data.group.statement} />{/if}
 		{#if data.isAdmin && !data.isAnnouncements}<RenameContainer name={data.group.statement} />{/if}
 	</section>
+
+	{#if isMember}
+		<section class="info__card"><GroupLevelChoice groupId={data.group.statementId} /></section>
+	{/if}
 
 	{#if data.isAdmin && data.waiting.length > 0}
 		<section class="info__card info__card--padded"><JoinRequests waiting={data.waiting} /></section>

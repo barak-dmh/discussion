@@ -48,6 +48,7 @@ export const StatementSubscriptionSchema = object({
 	// Engagement system extensions (backwards-compatible)
 	notificationFrequency: optional(enum_(NotificationFrequency)), // Default frequency for this discussion
 	branchPreferences: optional(record(string(), BranchPreferenceSchema)), // Per-branch overrides keyed by branchStatementId
+	notifyOnMentions: optional(boolean()), // chat: with notificationFrequency 'none', tags of this person still get through
 	mutedUntil: optional(number()), // Snooze this single discussion until epoch-ms; undefined/past = not muted
 
 	// Answer notification choices — live on the person's subscription to a QUESTION.

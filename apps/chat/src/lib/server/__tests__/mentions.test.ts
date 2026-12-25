@@ -147,6 +147,22 @@ describe('tagging', () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
+	it('gets through to a group set to tags only, on every project, once', async () => {
+		rows.statementsSubscribe['dana--g1'] = member('dana', 'Dana', { notificationFrequency: 'none', notifyOnMentions: true });
+		await tell();
+		functions.run = false;
+		await tell();
+		expect(notices).toHaveLength(2);
+		expect(pushed()).toEqual(['dana-phone', 'dana-phone']);
+	});
+
+	it('keeps the account pause above a group set to tags only', async () => {
+		rows.statementsSubscribe['dana--g1'] = member('dana', 'Dana', { notificationFrequency: 'none', notifyOnMentions: true });
+		rows.notificationSettings.dana = { muted: true };
+		await tell();
+		expect(notices).toEqual([]);
+	});
+
 	it('keeps quiet hours: a notice in the app, no push', async () => {
 		functions.run = false;
 		vi.setSystemTime(Date.UTC(2026, 11, 21, 21, 0));

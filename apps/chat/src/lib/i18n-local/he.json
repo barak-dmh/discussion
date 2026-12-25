@@ -129,5 +129,9 @@
   "You changed the community name from \"{{from}}\" to \"{{to}}\"": "שינית את שם הקהילה מ\"{{from}}\" ל\"{{to}}\"",
   "mentioned you": "הזכיר/ה אותך",
   "{{name}} mentioned you": "{{name}} הזכיר/ה אותך",
-  "Mention someone": "תיוג מישהו"
+  "Mention someone": "תיוג מישהו",
+  "All messages": "כל ההודעות",
+  "Only when I am tagged": "רק כשמתייגים אותי",
+  "Nothing": "כלום",
+  "Unread messages are always counted. Reply branches have a bell of their own.": "הודעות שלא נקראו נספרות תמיד. לענפי תגובות יש פעמון משלהם."
 }

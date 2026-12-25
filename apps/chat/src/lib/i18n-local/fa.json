@@ -129,5 +129,9 @@
   "You changed the community name from \"{{from}}\" to \"{{to}}\"": "شما نام انجمن را از «{{from}}» به «{{to}}» تغییر دادید",
   "mentioned you": "از شما نام برد",
   "{{name}} mentioned you": "{{name}} از شما نام برد",
-  "Mention someone": "نام بردن از کسی"
+  "Mention someone": "نام بردن از کسی",
+  "All messages": "همهٔ پیام‌ها",
+  "Only when I am tagged": "فقط وقتی از من نام برده شود",
+  "Nothing": "هیچ‌کدام",
+  "Unread messages are always counted. Reply branches have a bell of their own.": "پیام‌های خوانده‌نشده همیشه شمرده می‌شوند. شاخه‌های پاسخ زنگ خودشان را دارند."
 }

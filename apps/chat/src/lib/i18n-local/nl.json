@@ -129,5 +129,9 @@
   "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Je hebt de communitynaam gewijzigd van \"{{from}}\" in \"{{to}}\"",
   "mentioned you": "heeft je genoemd",
   "{{name}} mentioned you": "{{name}} heeft je genoemd",
-  "Mention someone": "Iemand noemen"
+  "Mention someone": "Iemand noemen",
+  "All messages": "Alle berichten",
+  "Only when I am tagged": "Alleen als ik genoemd word",
+  "Nothing": "Niets",
+  "Unread messages are always counted. Reply branches have a bell of their own.": "Ongelezen berichten worden altijd geteld. Antwoordtakken hebben een eigen bel."
 }

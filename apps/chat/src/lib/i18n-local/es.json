@@ -129,5 +129,9 @@
   "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Cambiaste el nombre de la comunidad de «{{from}}» a «{{to}}»",
   "mentioned you": "te mencionó",
   "{{name}} mentioned you": "{{name}} te mencionó",
-  "Mention someone": "Mencionar a alguien"
+  "Mention someone": "Mencionar a alguien",
+  "All messages": "Todos los mensajes",
+  "Only when I am tagged": "Solo cuando me mencionan",
+  "Nothing": "Nada",
+  "Unread messages are always counted. Reply branches have a bell of their own.": "Los mensajes sin leer siempre se cuentan. Las ramas de respuestas tienen su propia campana."
 }

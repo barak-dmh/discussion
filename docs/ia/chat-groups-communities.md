@@ -184,3 +184,10 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - **Push:** on the shared projects Freedi's functions already push every message to whoever wants all of them; those people get no second push. The chat pushes to the others.
 - **Who is not told:** whoever silenced the group, snoozed it or paused everything. Quiet hours hold back the push, not the notice. Turning off a branch does not silence a tag in it.
 - An edit tells only the people it adds.
+
+## 16. What I hear from a group (2026-12-25)
+
+- **Where:** Group info, for members. Three choices: all messages (the default), only when I am tagged, nothing. "Nothing" silences tags too.
+- **Data:** the person's subscription to the group. All = `notificationFrequency: instant`; the other two = `none`, and the new optional field `notifyOnMentions` tells them apart. Freedi's functions send nothing for `none`, so they needed no change; the chat sends the tags (§15).
+- The unread count, the badge and the order of the chat list are the same in all three.
+- Above it: the account's pause, its push switch and quiet hours. Beside it: a reply branch keeps the choice made with its own bell.

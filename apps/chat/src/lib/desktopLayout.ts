@@ -11,7 +11,7 @@ export type PaneKind =
 	| 'list'
 	/** /c/[id]: a community's page; on desktop it opens in the left pane. */
 	| 'community'
-	/** /g/[id], its branches and info: opens in the right pane. */
+	/** /g/[id], its branches, info and search: opens in the right pane. */
 	| 'conversation';
 
 export type RailTab = 'chats' | 'communities';
@@ -22,6 +22,7 @@ const KINDS: Record<string, PaneKind> = {
 	'/(messenger)/c/[id]': 'community',
 	'/(messenger)/g/[id]': 'conversation',
 	'/(messenger)/g/[id]/info': 'conversation',
+	'/(messenger)/g/[id]/search': 'conversation',
 	'/(messenger)/g/[id]/b/[message]': 'conversation',
 };
 

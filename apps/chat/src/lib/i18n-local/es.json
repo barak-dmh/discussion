@@ -1,4 +1,10 @@
 {
+  "Search messages": "Buscar mensajes",
+  "Search chats and messages": "Buscar chats y mensajes",
+  "Messages": "Mensajes",
+  "Search failed. Try again.": "La búsqueda falló. Inténtalo de nuevo.",
+  "No messages found.": "No se encontraron mensajes.",
+  "In a reply branch": "En una rama de respuestas",
   "1 member": "1 miembro",
   "1 unread message": "1 mensaje no leído",
   "A community holds several groups. An Announcements group is created with it.": "Una comunidad reúne varios grupos. Con ella se crea un grupo de avisos.",

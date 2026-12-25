@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
 	import type { Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
@@ -10,6 +11,7 @@
 	import { dayChip } from '$lib/groups/dates';
 	import { eventText, eventsOf, timeline } from '$lib/groups/events';
 	import { countUnread, layoutConversation, ticksFor } from '$lib/groups/conversation';
+	import type { Votes } from '$lib/groups/votes';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
@@ -41,6 +43,8 @@
 	let live = $state<Statement[] | null>(null);
 	// The group's own document, for its name and grey lines.
 	let liveGroup = $state<Statement | null>(null);
+	/** From before a message that a search opened, when it is older than the messages the page loads. */
+	let older = $state<{ messages: Statement[]; myVotes: Votes } | null>(null);
 	// Fresher than `data.readByAllUpTo` once polled; reset when the page data changes.
 	let polledReadUpTo = $state<number | null>(null);
 	let pending = $state<Statement[]>([]);
@@ -64,7 +68,7 @@
 	);
 	const votes = new MessageVotes(
 		() => groupId,
-		() => data.myVotes,
+		() => ({ ...older?.myVotes, ...data.myVotes }),
 	);
 
 	const group = $derived(liveGroup?.statementId === data.group.statementId ? liveGroup : data.group);
@@ -75,8 +79,10 @@
 	const messages = $derived.by(() => {
 		const confirmed = live ?? data.messages;
 		const known = new Set(confirmed.map((m) => m.statementId));
+		const first = confirmed[0]?.createdAt ?? 0;
+		const earlier = older?.messages.filter((m) => m.createdAt <= first && !known.has(m.statementId)) ?? [];
 
-		return [...confirmed, ...pending.filter((p) => !known.has(p.statementId))];
+		return [...earlier, ...confirmed, ...pending.filter((p) => !known.has(p.statementId))];
 	});
 	const newBelow = $derived.by(() => {
 		const since = belowSince;
@@ -137,10 +143,14 @@
 		if (cameFrom) scrollToStart();
 	});
 
-	/** Where I start reading: the message I came back to, else the first unread, else the end. */
+	/** The message that a search result opens. */
+	const target = $derived(page.url.searchParams.get('m'));
+
+	/** Where I start reading: the message I looked for or came back to, else the first unread, else the end. */
 	async function scrollToStart() {
 		await tick();
-		const back = cameFrom && document.getElementById(`m-${cameFrom}`);
+		const goal = target ?? cameFrom;
+		const back = goal && document.getElementById(`m-${goal}`);
 		const divider = back || scrollEl?.querySelector('.conversation__unread');
 		if (divider) divider.scrollIntoView({ block: 'center' });
 		else await scrollToEnd();
@@ -224,6 +234,7 @@
 
 	$effect(() => {
 		live = null;
+		older = null;
 		liveGroup = null;
 		belowSince = null;
 		pending = [];
@@ -297,10 +308,36 @@
 		inputEl?.focus();
 	}
 
-	function jumpTo(statementId: string) {
+	$effect(() => {
+		const id = target;
+		const inGroup = groupId;
+		if (id && readable) untrack(() => void openAt(inGroup, id));
+	});
+
+	async function openAt(inGroup: string, id: string) {
+		if (!messages.some((m) => m.statementId === id)) {
+			try {
+				const res = await fetch(`/api/messages-from?${new URLSearchParams({ group: inGroup, message: id })}`);
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				const loaded = await res.json();
+				// Another result, or another group, was opened meanwhile.
+				if (inGroup !== groupId || id !== target) return;
+				older = loaded;
+			} catch (e) {
+				console.error('[chat] message not found:', e instanceof Error ? e.message : e);
+
+				return;
+			}
+		}
+		await tick();
+		following = false;
+		jumpTo(id, 'instant');
+	}
+
+	function jumpTo(statementId: string, behavior: 'smooth' | 'instant' = 'smooth') {
 		const el = document.getElementById(`m-${statementId}`);
 		if (!el) return;
-		el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		el.scrollIntoView({ block: 'center', behavior });
 		highlighted = statementId;
 		setTimeout(() => (highlighted = null), HIGHLIGHT_MS);
 	}
@@ -330,6 +367,11 @@
 >
 	{#snippet leading()}
 		<GroupIcon name={group.statement} announcements={data.isAnnouncements} size={40} />
+	{/snippet}
+	{#snippet actions()}
+		{#if data.canRead}
+			<a class="icon-btn" href={`/g/${groupId}/search`} aria-label={$t('Search messages')}><Icon name="search" /></a>
+		{/if}
 	{/snippet}
 </AppBar>
 

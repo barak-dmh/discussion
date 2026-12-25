@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
 	import type { Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
 	import { lang, t, tp } from '$lib/i18n';
@@ -115,14 +116,24 @@
 		};
 	});
 
+	/** The reply that a search result opens. After the effect above, which goes to the end. */
+	const target = $derived(page.url.searchParams.get('m'));
+	$effect(() => {
+		const id = target;
+		void rootId;
+		if (!id) return;
+		following = false;
+		void tick().then(() => jumpTo(id, 'instant'));
+	});
+
 	function startReply(message: Statement) {
 		own.cancelEdit();
 		replyTo = message;
 		inputEl?.focus();
 	}
 
-	function jumpTo(statementId: string) {
-		document.getElementById(`m-${statementId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	function jumpTo(statementId: string, behavior: 'smooth' | 'instant' = 'smooth') {
+		document.getElementById(`m-${statementId}`)?.scrollIntoView({ block: 'center', behavior });
 	}
 </script>
 

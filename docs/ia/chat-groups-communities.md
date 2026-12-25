@@ -127,6 +127,14 @@ The groups screens follow the layout people know from messaging apps, with the a
 - **Seen** is reported by the client (`?/seen` action) once the conversation is open, not by `load`, because link preloading runs `load` on hover.
 - Text added for these screens that `@freedi/shared-i18n` does not have yet lives in `apps/chat/src/lib/i18n-local/` and is merged over the shared dictionary. Move it to the shared package when the split publishes it.
 
+## Searching messages (2026-12-25)
+
+- **Where:** the search on the Chats screen finds chats by name and, below them, messages in my groups. The search button in a group opens `/g/[id]/search`, for that group alone. Replies in branches are found too.
+- A result opens the conversation at the message (`?m=<id>`). When it is older than the 100 messages the page loads, `/api/messages-from` brings everything from just before it up to now. In a branch, only the latest 100 replies can be opened at the exact place.
+- **How:** Firestore has no text search, so `lib/server/messageSearch.ts` reads the newest messages and compares them: 2,000 in one group, or 300 in each of my 30 most active groups, and the replies under those. Older messages are not found. Every message read is billed, so the screen waits until the typing stops. Groups that outgrow this need a search service.
+- Case, accents and Hebrew vowel points make no difference. At least two letters, at most 50 results, newest first.
+- The server checks for every group that the person may read it. No new field and no new index.
+
 ## 10. Reply branches (2026-12-22)
 
 A reply can go into a branch of its message, so a side talk does not fill the group's chat.

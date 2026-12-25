@@ -13,6 +13,8 @@
 	import AppBar from './AppBar.svelte';
 	import Fab from './Fab.svelte';
 	import Icon from './Icon.svelte';
+	import MessageResults from './MessageResults.svelte';
+	import SearchField from './SearchField.svelte';
 
 	let {
 		chats,
@@ -66,10 +68,7 @@
 </AppBar>
 
 {#if searching}
-	<div class="search">
-		<Icon name="search" size={18} />
-		<input bind:this={searchEl} bind:value={query} type="search" placeholder={$t('Search')} aria-label={$t('Search chats')} />
-	</div>
+	<SearchField bind:value={query} bind:inputEl={searchEl} label={$t('Search chats and messages')} />
 {/if}
 
 <!-- Only one <main> per page: in the desktop side pane the open conversation owns it. -->
@@ -80,7 +79,7 @@
 			<a href="/communities">{$t('Find or create a community')}</a>
 		</section>
 	{:else if visible.length === 0}
-		<p class="chats__empty">{$t('No chats match your search.')}</p>
+		<p class="chats__none">{$t('No chats match your search.')}</p>
 	{:else}
 		<ul class="chats__list">
 			{#each visible as row (row.group.statementId)}
@@ -122,31 +121,12 @@
 			{/each}
 		</ul>
 	{/if}
+	{#if searching}<MessageResults {query} />{/if}
 </svelte:element>
 
 <Fab href="/new/community" label={$t('New community')} flush={desktop} />
 
 <style lang="scss">
-	.search {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		margin: var(--space-sm) var(--space-md) 0;
-		padding: var(--space-xs) var(--space-md);
-		border-radius: var(--radius-pill);
-		background: var(--bg-muted);
-		color: var(--text-muted);
-
-		input {
-			flex: 1;
-			border: none;
-			background: none;
-			font: inherit;
-			color: var(--text-body);
-			padding: var(--space-xs) 0;
-			outline: none;
-		}
-	}
 	.chats {
 		flex: 1;
 	}
@@ -224,6 +204,12 @@
 		vertical-align: -3px;
 		margin-inline-end: 2px;
 		color: var(--tick-sent);
+	}
+	.chats__none {
+		margin: 0;
+		padding: var(--space-lg) var(--space-md) 0;
+		text-align: center;
+		color: var(--text-muted);
 	}
 	.chats__empty {
 		text-align: center;

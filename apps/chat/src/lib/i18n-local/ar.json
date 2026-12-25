@@ -126,5 +126,8 @@
   "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "تم تغيير اسم المجموعة بواسطة {{name}} من \"{{from}}\" إلى \"{{to}}\"",
   "You changed the group name from \"{{from}}\" to \"{{to}}\"": "غيّرت اسم المجموعة من \"{{from}}\" إلى \"{{to}}\"",
   "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "تم تغيير اسم المجتمع بواسطة {{name}} من \"{{from}}\" إلى \"{{to}}\"",
-  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "غيّرت اسم المجتمع من \"{{from}}\" إلى \"{{to}}\""
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "غيّرت اسم المجتمع من \"{{from}}\" إلى \"{{to}}\"",
+  "mentioned you": "أشار إليك",
+  "{{name}} mentioned you": "{{name}} أشار إليك",
+  "Mention someone": "الإشارة إلى شخص"
 }

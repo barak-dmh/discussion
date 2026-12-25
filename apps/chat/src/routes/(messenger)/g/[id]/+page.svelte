@@ -28,6 +28,7 @@
 	import { MessageVotes } from '$lib/groups/messageVotes.svelte';
 	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
 	import { branchPath } from '$lib/groups/model';
+	import { parseMentions, type Mention } from '$lib/groups/mentions';
 	import { pendingMessage } from '$lib/groups/pending';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -102,6 +103,7 @@
 
 		return false;
 	});
+	const people = $derived(data.members.filter((m) => m.uid !== data.uid));
 	const authorOf = $derived(new Map(messages.map((m) => [m.statementId, m.creatorId])));
 	const names = $derived(
 		new Map([
@@ -306,8 +308,8 @@
 	}
 
 	/** Show my message at once with a clock; the server copy replaces it. */
-	function addPending(body: string, quoted: Statement | null): string {
-		const message = pendingMessage(messages[messages.length - 1] ?? data.group, body, data.uid, quoted);
+	function addPending(body: string, quoted: Statement | null, mentions: Mention[]): string {
+		const message = pendingMessage(messages[messages.length - 1] ?? data.group, body, data.uid, quoted, mentions);
 		pending = [...pending, message];
 
 		return message.statementId;
@@ -448,7 +450,7 @@
 				use:enhance={({ formData }) => {
 					const saveEdit = own.saveEdit();
 					if (saveEdit) return saveEdit;
-					const id = addPending(String(formData.get('text') ?? '').trim(), replyTo);
+					const id = addPending(String(formData.get('text') ?? '').trim(), replyTo, parseMentions(formData.get('mentions')));
 					text = '';
 					replyTo = null;
 					sending = true;
@@ -465,7 +467,7 @@
 					};
 				}}
 			>
-				<Composer bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
+				<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
 			</form>
 		{:else if data.isAnnouncements}
 			<p class="conversation__note">{$t('Only admins can send messages')}</p>

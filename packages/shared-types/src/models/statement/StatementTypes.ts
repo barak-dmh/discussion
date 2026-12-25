@@ -116,6 +116,7 @@ export const StatementSchema = object({
 	lastUpdate: number(), // the last update of the statement
 	deletedAt: optional(number()), // chat: when the writer deleted a message (ms). The text is emptied; the message stays as a placeholder so branches under it keep their place
 	editedAt: optional(number()), // chat: when the writer last changed the text of a message (ms). Absent = never edited. lastUpdate can't tell, other things bump it too
+	mentions: optional(array(object({ uid: string(), name: string() }))), // chat: the people tagged with @ in the text, and the name written there
 	lastChildUpdate: optional(number()), // the last update of the last child of the statement
 	createdAt: number(), // the creation date of the statement
 	pro: optional(number()), // the number of supporters of the statement

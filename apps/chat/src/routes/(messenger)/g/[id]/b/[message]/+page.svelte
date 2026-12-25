@@ -11,6 +11,7 @@
 	import { MessageReactions } from '$lib/groups/messageReactions.svelte';
 	import { MessageVotes } from '$lib/groups/messageVotes.svelte';
 	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
+	import { parseMentions } from '$lib/groups/mentions';
 	import { pendingMessage } from '$lib/groups/pending';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
@@ -52,6 +53,7 @@
 	});
 	const pendingIds = $derived(new Set(pending.map((p) => p.statementId)));
 	const rows = $derived(layoutConversation(replies, data.uid));
+	const people = $derived(data.members.filter((m) => m.uid !== data.uid));
 	const authorOf = $derived(new Map(replies.map((m) => [m.statementId, m.creatorId])));
 	const names = $derived(
 		new Map([
@@ -191,7 +193,7 @@
 			use:enhance={({ formData }) => {
 				const saveEdit = own.saveEdit();
 				if (saveEdit) return saveEdit;
-				const mine = pendingMessage(root, String(formData.get('text') ?? '').trim(), data.uid, replyTo);
+				const mine = pendingMessage(root, String(formData.get('text') ?? '').trim(), data.uid, replyTo, parseMentions(formData.get('mentions')));
 				pending = [...pending, mine];
 				text = '';
 				replyTo = null;
@@ -209,7 +211,7 @@
 				};
 			}}
 		>
-			<Composer bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
+			<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
 		</form>
 	{:else if data.isAnnouncements}
 		<p class="thread__note">{$t('Only admins can send messages')}</p>

@@ -6,7 +6,8 @@
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { t } from '$lib/i18n';
+	import { t, tp } from '$lib/i18n';
+	import { isMentionNotice } from '$lib/groups/mentions';
 	import { afterNavigate, invalidate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { readingGroup, refreshBadge } from '$lib/badge';
@@ -16,7 +17,7 @@
 	import { noticesReadAt } from '$lib/bell';
 	import { playMessageSound, prepareSound } from '$lib/messageSound';
 	import { listenForPush, markNotificationsRead, subscribeToNotifications } from '$lib/notifications';
-	import { forgetPopUpRules, mayPopUp } from '$lib/popUpRules';
+	import { forgetPopUpRules, mayPopUp, popUpRules } from '$lib/popUpRules';
 	import { getPermission, isStandalone, registerQuietly } from '$lib/push';
 	import { dismissToastsFor, notifications, pushToast } from '$lib/stores/notifications';
 	import type { NotificationType, SimpleStatement, Statement } from '@freedi/shared-types';
@@ -44,13 +45,18 @@
 		stopWatching = watchGroups(groupIds, onGroupChange);
 	}
 
+	/** Messages that had their toast: one that tags me arrives as a message and as a notice. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on screen shows it
+	const announced = new Set<string>();
+
 	/** A toast for a new message, unless its conversation is on screen or quieted. */
 	async function announce(group: Statement, message: SimpleStatement) {
 		const targetPath = `/g/${group.statementId}`;
 		const reading = () => page.url.pathname === targetPath && document.hasFocus();
-		if (reading() || !(await mayPopUp(group.statementId))) return;
+		if (reading() || announced.has(message.statementId) || !(await mayPopUp(group.statementId))) return;
 		// Signed out, or opened the group, while waiting for the answer.
 		if (gone || reading()) return;
+		announced.add(message.statementId);
 		void playMessageSound();
 		// Open behind another window: the message is there already, only the sound calls me back.
 		if (page.url.pathname === targetPath) return;
@@ -67,14 +73,22 @@
 		const { parentId, creatorName, text } = notice;
 		// The shared projects also write a notice for every group message: that one has its toast.
 		const onScreen = () => page.url.pathname.endsWith(`/${parentId}`);
-		const seen = () => gone || watched.split(',').includes(parentId) || (onScreen() && document.hasFocus());
+		const tagsMe = isMentionNotice(notice);
+		const seen = () =>
+			gone ||
+			announced.has(notice.statementId) ||
+			(!tagsMe && watched.split(',').includes(parentId)) ||
+			(onScreen() && document.hasFocus());
 		// Followed for a daily or weekly summary, or muted: it waits in the notification center.
-		if (seen() || !(await mayPopUp(parentId)) || seen()) return;
+		// Being tagged is told also in a quieted group: the server already asked the group's own choice.
+		const wanted = async () => (tagsMe ? (await popUpRules()).inApp : mayPopUp(parentId));
+		if (seen() || !(await wanted()) || seen()) return;
+		announced.add(notice.statementId);
 		void playMessageSound();
 		if (onScreen()) return;
 		pushToast({
-			title: notice.parentStatement ?? $t('New activity'),
-			body: creatorName ? `${creatorName}: ${text}` : text,
+			title: tagsMe ? $tp('{{name}} mentioned you', { name: creatorName }) : (notice.parentStatement ?? $t('New activity')),
+			body: creatorName && !tagsMe ? `${creatorName}: ${text}` : text,
 			targetPath: notice.targetPath ?? `/q/${parentId}`,
 		});
 	}

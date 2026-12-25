@@ -126,5 +126,8 @@
   "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "שם הקבוצה שונה על ידי {{name}} מ\"{{from}}\" ל\"{{to}}\"",
   "You changed the group name from \"{{from}}\" to \"{{to}}\"": "שינית את שם הקבוצה מ\"{{from}}\" ל\"{{to}}\"",
   "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "שם הקהילה שונה על ידי {{name}} מ\"{{from}}\" ל\"{{to}}\"",
-  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "שינית את שם הקהילה מ\"{{from}}\" ל\"{{to}}\""
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "שינית את שם הקהילה מ\"{{from}}\" ל\"{{to}}\"",
+  "mentioned you": "הזכיר/ה אותך",
+  "{{name}} mentioned you": "{{name}} הזכיר/ה אותך",
+  "Mention someone": "תיוג מישהו"
 }

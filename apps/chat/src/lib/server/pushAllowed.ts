@@ -57,3 +57,14 @@ export function pushAllowed(
 
 	return !inQuietHours(settings.quietHours, now);
 }
+
+/** Whether a person hears that they were tagged in a group: unless they silenced the group or everything. */
+export function mentionReaches(
+	saved: NotificationSettings | undefined,
+	subscription: Pick<StatementSubscription, 'notificationFrequency' | 'mutedUntil'>,
+	now: number,
+): boolean {
+	if (saved?.muted || (subscription.mutedUntil ?? 0) > now) return false;
+
+	return (subscription.notificationFrequency ?? saved?.defaultFrequency) !== NotificationFrequency.NONE;
+}

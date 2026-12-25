@@ -2,6 +2,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions } from './$types';
 import { sendGroupMessage } from '$lib/server/groupWrites';
+import { parseMentions } from '$lib/groups/mentions';
 import { messageOf, statusOf } from '$lib/server/groupForms';
 import { deleteMessage, editMessage } from '$lib/server/messageEdit';
 import { requireUser } from '$lib/server/requireUser';
@@ -13,7 +14,11 @@ export const actions: Actions = {
 		const text = String(form.get('text') ?? '');
 		const replyToId = String(form.get('replyTo') ?? '') || undefined;
 		try {
-			await sendGroupMessage(user, params.id, text, { replyToId, branchOf: params.message });
+			await sendGroupMessage(user, params.id, text, {
+				replyToId,
+				branchOf: params.message,
+				mentions: parseMentions(form.get('mentions')),
+			});
 		} catch (e) {
 			return fail(statusOf(e), { error: messageOf(e, 'Failed to send'), text });
 		}
@@ -39,7 +44,7 @@ export const actions: Actions = {
 		const text = String(form.get('text') ?? '');
 		const messageId = String(form.get('messageId') ?? '');
 		try {
-			await editMessage(user, params.id, messageId, text);
+			await editMessage(user, params.id, messageId, text, parseMentions(form.get('mentions')));
 		} catch (e) {
 			return fail(statusOf(e), { error: messageOf(e, 'Failed to save'), text });
 		}

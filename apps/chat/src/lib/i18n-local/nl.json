@@ -126,5 +126,8 @@
   "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "{{name}} heeft de groepsnaam gewijzigd van \"{{from}}\" in \"{{to}}\"",
   "You changed the group name from \"{{from}}\" to \"{{to}}\"": "Je hebt de groepsnaam gewijzigd van \"{{from}}\" in \"{{to}}\"",
   "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "{{name}} heeft de communitynaam gewijzigd van \"{{from}}\" in \"{{to}}\"",
-  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Je hebt de communitynaam gewijzigd van \"{{from}}\" in \"{{to}}\""
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Je hebt de communitynaam gewijzigd van \"{{from}}\" in \"{{to}}\"",
+  "mentioned you": "heeft je genoemd",
+  "{{name}} mentioned you": "{{name}} heeft je genoemd",
+  "Mention someone": "Iemand noemen"
 }

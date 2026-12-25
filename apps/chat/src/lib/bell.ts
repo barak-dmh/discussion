@@ -7,17 +7,25 @@
 import { derived } from 'svelte/store';
 import type { NotificationType } from '@freedi/shared-types';
 import { myGroupIds, unreadTotal } from './badge';
+import { isMentionNotice } from './groups/mentions';
 import { notifications } from './stores/notifications';
 
-/** The notices the bell lists. My groups have their own rows there. */
-export const bellNotices = derived([notifications, myGroupIds], ([$notifications, $ids]) =>
-	$notifications.filter((n) => !$ids?.has(n.parentId)),
-);
+/**
+ * The notices the bell lists. My groups have their own rows there, so of their
+ * messages only those that tag me. A reply that tags me has two notices: one is enough.
+ */
+export const bellNotices = derived([notifications, myGroupIds], ([$notifications, $ids]) => {
+	const tagging = new Set($notifications.filter(isMentionNotice).map((n) => n.statementId));
+
+	return $notifications.filter(
+		(n) => isMentionNotice(n) || (!$ids?.has(n.parentId) && !tagging.has(n.statementId)),
+	);
+});
 
 /** Until my groups are known, notices wait: some of them may be group messages. */
 export const bellCount = derived(
 	[unreadTotal, bellNotices, myGroupIds],
-	([$unread, $notices, $ids]) => $unread + ($ids ? $notices.filter((n) => !n.read).length : 0),
+	([$unread, $notices, $ids]) => $unread + ($ids ? $notices.filter((n) => !n.read && !$ids.has(n.parentId)).length : 0),
 );
 
 /** The conversation at this address: a group, a community, a question or a reply branch. */

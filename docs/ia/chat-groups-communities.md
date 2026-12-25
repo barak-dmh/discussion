@@ -175,3 +175,12 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 - **Who gets such a link** (`canInviteDirectly`): someone who could let people in anyway. A community admin always; a member only when everything the link opens is open. Others get the plain `/c/<id>` or `/g/<id>` link, where people ask to join.
 - One link per community or group, with no end date, until an admin resets it. Then the old link and QR stop working.
 - Stored in `chatInvites/{statementId}`: written and read only by the server, because the token is the permission. The older `/invite/[token]` is for private question pages.
+
+## 15. Tagging a person with @ (2026-12-25)
+
+- **Where:** groups, Announcements and reply branches, in new and edited messages. Typing `@` lists the group's members; the arrow keys, Enter, Tab or a tap choose one. A member's full name typed by hand tags too. Only members can be tagged, and there is no "everyone".
+- **Data:** new optional field `Statement.mentions` (`{ uid, name }[]`, in `packages/shared-types`). The text keeps `@Name` as written. The server keeps only active members whose name is in the text (`checkMentions`). Deleting the message removes the field.
+- **Notice:** the chat's server writes it on every project (`lib/server/mentions.ts`), at `inAppNotifications/<uid>_<message>_mention`, beside Freedi's own `<uid>_<message>`. The bell lists it, but counts it with the group's unread messages.
+- **Push:** on the shared projects Freedi's functions already push every message to whoever wants all of them; those people get no second push. The chat pushes to the others.
+- **Who is not told:** whoever silenced the group, snoozed it or paused everything. Quiet hours hold back the push, not the notice. Turning off a branch does not silence a tag in it.
+- An edit tells only the people it adds.

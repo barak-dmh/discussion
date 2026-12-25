@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { Statement } from '@freedi/shared-types';
 	import { t } from '$lib/i18n';
 	import { dirFor } from '$lib/chat/direction';
 	import { senderColour } from '$lib/groups/conversation';
+	import { matchPeople, mentionQuery, mentionedIn, type Mention } from '$lib/groups/mentions';
+	import type { MemberSummary } from '$lib/groups/model';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import EmojiPanel from '$lib/components/EmojiPanel.svelte';
 	import Icon from './Icon.svelte';
 
@@ -10,6 +14,7 @@
 		text = $bindable(''),
 		replyTo = $bindable(null),
 		editing = $bindable(null),
+		people = [],
 		disabled = false,
 		inputEl = $bindable(),
 	}: {
@@ -17,11 +22,65 @@
 		replyTo?: Statement | null;
 		/** My own message whose text is in the box: Save changes it instead of sending a new one. */
 		editing?: Statement | null;
+		/** Whom I can tag with @. */
+		people?: MemberSummary[];
 		disabled?: boolean;
 		inputEl?: HTMLTextAreaElement;
 	} = $props();
 
 	let emojiOpen = $state(false);
+
+	let caret = $state(0);
+	/** Where the @ stands whose list I closed with Esc. */
+	let closedAt = $state(-1);
+	let active = $state(0);
+	/** Whoever I chose from the list, the latest first. */
+	let chosen = $state<Mention[]>([]);
+
+	const typing = $derived(mentionQuery(text, caret));
+	const matches = $derived(typing && typing.start !== closedAt ? matchPeople(people, typing.query) : []);
+	const current = $derived(Math.min(active, matches.length - 1));
+	// A full name typed by hand counts too; choosing only settles which of two people with one name is meant.
+	const mentions = $derived(
+		mentionedIn(text, [
+			...chosen,
+			...(editing?.mentions ?? []),
+			...people.map((p) => ({ uid: p.uid, name: p.displayName })),
+		]),
+	);
+
+	function moveCaret() {
+		const at = inputEl?.selectionStart ?? 0;
+		if (at !== caret) active = 0;
+		caret = at;
+		if (!mentionQuery(inputEl?.value ?? '', at)) closedAt = -1;
+	}
+
+	async function choose({ uid, displayName: name }: MemberSummary) {
+		if (!typing) return;
+		const before = `${text.slice(0, typing.start)}@${name} `;
+		const after = text.slice(caret).replace(/^ /, '');
+		// Another person with the same name: the last one chosen is meant.
+		chosen = [{ uid, name }, ...chosen.filter((m) => m.name !== name)];
+		text = before + after;
+		caret = before.length;
+		await tick();
+		inputEl?.focus();
+		inputEl?.setSelectionRange(before.length, before.length);
+	}
+
+	/** Keys that belong to the open list of people. */
+	function onListKey(e: KeyboardEvent): boolean {
+		if (matches.length === 0 || e.isComposing) return false;
+		if (e.key === 'ArrowDown') active = (current + 1) % matches.length;
+		else if (e.key === 'ArrowUp') active = (current - 1 + matches.length) % matches.length;
+		else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') void choose(matches[current]);
+		else if (e.key === 'Escape') closedAt = typing?.start ?? -1;
+		else return false;
+		e.preventDefault();
+
+		return true;
+	}
 
 	/** On a phone the keyboard takes the place of the emojis. */
 	function onFocus() {
@@ -34,6 +93,7 @@
 	}
 
 	function onKeydown(e: KeyboardEvent) {
+		if (onListKey(e)) return;
 		if (e.key === 'Escape' && editing) {
 			e.preventDefault();
 			cancelEdit();
@@ -53,6 +113,26 @@
 	<div class="composer__emoji">
 		<EmojiPanel id="message-emojis" {inputEl} onclose={() => (emojiOpen = false)} />
 	</div>
+{/if}
+{#if matches.length > 0}
+	<ul class="composer__people" id="mention-people" role="listbox" aria-label={$t('Mention someone')}>
+		{#each matches as person, i (person.uid)}
+			<!-- The keyboard chooses from the text box (`onListKey`), which keeps the focus. -->
+			<!-- svelte-ignore a11y_click_events_have_key_events -->
+			<li
+				id={`mention-${i}`}
+				class="composer__person"
+				class:composer__person--active={i === current}
+				role="option"
+				aria-selected={i === current}
+				onpointerdown={(e) => e.preventDefault()}
+				onclick={() => choose(person)}
+			>
+				<Avatar name={person.displayName} photoURL={person.photoURL} size={30} />
+				<span dir="auto">{person.displayName}</span>
+			</li>
+		{/each}
+	</ul>
 {/if}
 <div class="composer">
 	<div class="composer__field">
@@ -79,6 +159,7 @@
 			</div>
 			<input type="hidden" name="replyTo" value={replyTo.statementId} />
 		{/if}
+		<input type="hidden" name="mentions" value={JSON.stringify(mentions)} />
 		<div class="composer__row">
 		<button
 			type="button"
@@ -101,7 +182,13 @@
 			dir={dirFor(text)}
 			placeholder={$t('Message')}
 			aria-label={$t('Message')}
+			aria-autocomplete="list"
+			aria-controls={matches.length > 0 ? 'mention-people' : undefined}
+			aria-activedescendant={matches.length > 0 ? `mention-${current}` : undefined}
 			onkeydown={onKeydown}
+			oninput={moveCaret}
+			onkeyup={moveCaret}
+			onclick={moveCaret}
 			onfocus={onFocus}
 		></textarea>
 		</div>
@@ -147,6 +234,30 @@
 		display: flex;
 		align-items: flex-end;
 		padding-inline-end: 16px;
+	}
+	.composer__people {
+		margin: 6px var(--space-sm) 0;
+		padding: 6px;
+		list-style: none;
+		max-height: 16rem;
+		overflow-y: auto;
+		border-radius: 16px;
+		background: var(--chat-bar);
+		box-shadow: var(--bubble-shadow);
+	}
+	.composer__person {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: 7px 10px;
+		border-radius: 10px;
+		color: var(--text-body);
+		cursor: pointer;
+
+		&--active,
+		&:hover {
+			background: color-mix(in srgb, var(--text-body) 8%, transparent);
+		}
 	}
 	.composer__emoji {
 		padding: 6px var(--space-sm) 0;

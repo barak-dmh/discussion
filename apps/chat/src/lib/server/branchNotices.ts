@@ -11,7 +11,7 @@ import { branchPath } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
 import { othersIn, pushBody, pushTo, settingsOf } from './groupPush';
 
-export async function notifyBranch(reply: Statement, root: Statement): Promise<void> {
+export async function notifyBranch(reply: Statement, root: Statement, tagged = new Set<string>()): Promise<void> {
 	const [replies, follows] = await Promise.all([
 		adminDb.collection(Collections.statements).where('parentId', '==', root.statementId).get(),
 		adminDb.collection(Collections.statementsSubscribe).where('statementId', '==', root.statementId).get(),
@@ -24,6 +24,7 @@ export async function notifyBranch(reply: Statement, root: Statement): Promise<v
 	// Whoever left the group hears nothing more from it.
 	const members = (await othersIn(root.parentId, reply.creatorId))
 		.filter(({ userId }) => {
+			if (tagged.has(userId)) return false;
 			const state = branchFollowState(followOf.get(userId), inBranch.has(userId), now);
 
 			return state !== 'off' && state !== 'none';

@@ -163,7 +163,7 @@
 			</button>
 		{/if}
 
-		<span class="msg__text" dir={gone ? undefined : dirFor(message.statement)}>{#if gone}{$t('This message was deleted')}{:else}<LinkedText text={message.statement} />{/if}<span class="msg__spacer" aria-hidden="true"></span></span>
+		<span class="msg__text" dir={gone ? undefined : dirFor(message.statement)}>{#if gone}{$t('This message was deleted')}{:else}<LinkedText text={message.statement} mentions={message.mentions} />{/if}<span class="msg__spacer" aria-hidden="true"></span></span>
 
 		<span class="msg__meta">
 			{#if edited && !gone}<span class="msg__edited">{$t('edited')}</span>{/if}

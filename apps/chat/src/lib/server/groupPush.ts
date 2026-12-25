@@ -77,9 +77,9 @@ export async function pushTo(
 export const pushBody = (message: Statement): string =>
 	`${message.creator?.displayName ?? ''}: ${message.statement}`.slice(0, MAX_BODY_LENGTH);
 
-export async function pushGroupMessage(message: Statement): Promise<void> {
+export async function pushGroupMessage(message: Statement, tagged = new Set<string>()): Promise<void> {
 	const groupId = message.parentId;
-	const members = await othersIn(groupId, message.creatorId);
+	const members = (await othersIn(groupId, message.creatorId)).filter((sub) => !tagged.has(sub.userId));
 	if (members.length === 0) return;
 	const group = (await adminDb.collection(Collections.statements).doc(groupId).get()).data();
 	await pushTo(members, await settingsOf(members.map((sub) => sub.userId)), {

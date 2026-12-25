@@ -11,7 +11,9 @@ import { adminDb } from "./firebaseAdmin";
 import { getStatement } from "./conversation";
 import { readAccessOf } from "./groups";
 import { MAX_MESSAGE_LENGTH } from "./groupWrites";
+import { checkMentions, mentionAudience, tellMentioned } from "./mentions";
 import { canPost, isGroup, isMessage } from "$lib/groups/model";
+import type { Mention } from "$lib/groups/mentions";
 import type { SessionUser } from "./writeActions";
 
 /** The group and the message, once this person is allowed to change that message. */
@@ -105,22 +107,50 @@ export async function editMessage(
   groupId: string,
   messageId: string,
   text: string,
+  claimed: Mention[] = [],
 ): Promise<void> {
   const body = text.trim();
   if (!body) throw error(400, "Empty message");
   if (body.length > MAX_MESSAGE_LENGTH) throw error(400, "Message is too long");
 
-  const { message } = await ownMessage(user, groupId, messageId);
+  const { group, message } = await ownMessage(user, groupId, messageId);
   if (message.deletedAt) throw error(409, "This message was deleted");
   if (body === message.statement) return;
 
+  const mentions = await checkMentions(body, claimed, groupId);
   const now = Date.now();
   await changeInTransaction(
     groupId,
     messageId,
-    () => ({ statement: body, editedAt: now, lastUpdate: now }),
+    () => ({
+      statement: body,
+      editedAt: now,
+      lastUpdate: now,
+      mentions: mentions.length ? mentions : FieldValue.delete(),
+    }),
     (entry) => ({ ...entry, statement: body }),
   );
+
+  // Whoever was tagged before the edit was told then.
+  const before = new Set(message.mentions?.map((m) => m.uid));
+  const added = mentions.filter((m) => !before.has(m.uid));
+  if (added.length === 0) return;
+  try {
+    const branch =
+      message.parentId === groupId ? null : await getStatement(message.parentId);
+    await tellMentioned(
+      { ...message, statement: body },
+      group,
+      await mentionAudience(added, user.uid, groupId),
+      { branch, edited: true },
+    );
+  } catch (e) {
+    // The edit is saved: only the notice failed.
+    console.error(
+      "[chat] tagged people not told:",
+      e instanceof Error ? e.message : e,
+    );
+  }
 }
 
 /** Firestore takes at most 500 writes in a batch; stay well under. */
@@ -152,6 +182,7 @@ export async function deleteMessage(
       lastUpdate: now,
       editedAt: FieldValue.delete(),
       reactions: FieldValue.delete(),
+      mentions: FieldValue.delete(),
       replyTo: FieldValue.delete(),
     }),
     () => null,

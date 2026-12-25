@@ -20,6 +20,7 @@ import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { readAccessOf, rolesOf } from './groups';
+import { checkMentions, mentionAudience, tellMentioned, type MentionAudience } from './mentions';
 import { afterBranchReply, afterGroupMessage } from './withoutFunctions';
 import {
 	JoinPolicy,
@@ -40,6 +41,7 @@ import {
 	roleOnJoin,
 	subscriptionIdOf,
 } from '$lib/groups/model';
+import type { Mention } from '$lib/groups/mentions';
 import type { SessionUser } from './writeActions';
 
 const STATEMENTS = Collections.statements;
@@ -311,12 +313,25 @@ export async function answerJoinRequest(
 	await batch.commit();
 }
 
+function logMentionError(e: unknown): null {
+	console.error('[chat] tagged people not told:', e instanceof Error ? e.message : e);
+
+	return null;
+}
+
+/** The message is stored by now: a failure here must not look as if it was not sent. */
+async function audienceOf(message: Statement, groupId: string): Promise<MentionAudience | null> {
+	if (!message.mentions?.length) return null;
+
+	return mentionAudience(message.mentions, message.creatorId, groupId).catch(logMentionError);
+}
+
 /** Post a plain chat message in a group. */
 export async function sendGroupMessage(
 	user: SessionUser,
 	groupId: string,
 	text: string,
-	{ replyToId, branchOf }: { replyToId?: string; branchOf?: string } = {},
+	{ replyToId, branchOf, mentions: claimed = [] }: { replyToId?: string; branchOf?: string; mentions?: Mention[] } = {},
 ): Promise<Statement> {
 	const body = text.trim();
 	if (!body) throw error(400, 'Empty message');
@@ -340,7 +355,10 @@ export async function sendGroupMessage(
 	}
 	const parentId = branch?.statementId ?? groupId;
 
-	const replyTarget = replyToId ? await getStatement(replyToId) : null;
+	const [replyTarget, mentions] = await Promise.all([
+		replyToId ? getStatement(replyToId) : null,
+		checkMentions(body, claimed, groupId),
+	]);
 	const base = createStatementObject({
 		statement: body,
 		statementType: StatementType.statement,
@@ -365,10 +383,17 @@ export async function sendGroupMessage(
 					},
 				}
 			: {}),
+		...(mentions.length ? { mentions } : {}),
 	};
 
 	await adminDb.collection(STATEMENTS).doc(message.statementId).set(message);
-	await (branch ? afterBranchReply(message, branch) : afterGroupMessage(message));
+	const audience = await audienceOf(message, groupId);
+	const tagged = new Set(audience?.members.map((sub) => sub.userId));
+	await (branch ? afterBranchReply(message, branch, tagged) : afterGroupMessage(message, tagged));
+	if (audience) {
+		// Awaited: on the shared site nothing runs any more once the answer is sent.
+		await tellMentioned(message, group, audience, { branch }).catch(logMentionError);
+	}
 
 	return message;
 }

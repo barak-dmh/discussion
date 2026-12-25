@@ -30,6 +30,19 @@ describe('the number on the bell', () => {
 		expect(get(bellNotices)).toEqual([]);
 	});
 
+	it('lists a message that tags me, but counts it with its group', () => {
+		unreadTotal.set(1);
+		setNotifications([notice('me_m1_mention', 'group', { statementId: 'm1' }), notice('me_m1', 'group', { statementId: 'm1' })]);
+		expect(get(bellNotices).map((n) => n.notificationId)).toEqual(['me_m1_mention']);
+		expect(get(bellCount)).toBe(1);
+	});
+
+	it('shows a reply that tags me once, although it has two notices', () => {
+		setNotifications([notice('me_r1_mention', 'branch', { statementId: 'r1' }), notice('me_r1', 'branch', { statementId: 'r1' })]);
+		expect(get(bellNotices)).toHaveLength(1);
+		expect(get(bellCount)).toBe(1);
+	});
+
 	it('does not count notices before it knows which are group messages', () => {
 		myGroupIds.set(null);
 		setNotifications([notice('a', 'group'), notice('b', 'branch')]);

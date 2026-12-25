@@ -126,5 +126,8 @@
   "{{name}} changed the group name from \"{{from}}\" to \"{{to}}\"": "{{name}} cambió el nombre del grupo de «{{from}}» a «{{to}}»",
   "You changed the group name from \"{{from}}\" to \"{{to}}\"": "Cambiaste el nombre del grupo de «{{from}}» a «{{to}}»",
   "{{name}} changed the community name from \"{{from}}\" to \"{{to}}\"": "{{name}} cambió el nombre de la comunidad de «{{from}}» a «{{to}}»",
-  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Cambiaste el nombre de la comunidad de «{{from}}» a «{{to}}»"
+  "You changed the community name from \"{{from}}\" to \"{{to}}\"": "Cambiaste el nombre de la comunidad de «{{from}}» a «{{to}}»",
+  "mentioned you": "te mencionó",
+  "{{name}} mentioned you": "{{name}} te mencionó",
+  "Mention someone": "Mencionar a alguien"
 }

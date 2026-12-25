@@ -16,9 +16,10 @@ import { adminDb } from './firebaseAdmin';
 import { notifyBranch } from './branchNotices';
 import { pushGroupMessage } from './groupPush';
 
-const isOn = (): boolean => env.CHAT_WITHOUT_FUNCTIONS === 'true';
+export const isOn = (): boolean => env.CHAT_WITHOUT_FUNCTIONS === 'true';
 
-export async function afterGroupMessage(message: Statement): Promise<void> {
+/** `tagged` hear about the message as a tag (`mentions.ts`), not a second time from here. */
+export async function afterGroupMessage(message: Statement, tagged: Set<string>): Promise<void> {
 	if (!isOn()) return;
 	const now = Date.now();
 	const batch = adminDb.batch();
@@ -38,20 +39,20 @@ export async function afterGroupMessage(message: Statement): Promise<void> {
 	await batch.commit();
 	// After the counts, so a phone that asks for its unread total gets the new one.
 	// Not awaited: the sender should not wait for other people's phones.
-	void pushGroupMessage(message).catch((e) =>
+	void pushGroupMessage(message, tagged).catch((e) =>
 		console.error('[chat] push failed:', e instanceof Error ? e.message : e),
 	);
 }
 
 /** Counted on the message only: a side talk leaves the group's own numbers alone. */
-export async function afterBranchReply(reply: Statement, root: Statement): Promise<void> {
+export async function afterBranchReply(reply: Statement, root: Statement, tagged: Set<string>): Promise<void> {
 	if (!isOn()) return;
 	const now = Date.now();
 	await adminDb
 		.collection(Collections.statements)
 		.doc(root.statementId)
 		.update({ descendantMessageCount: FieldValue.increment(1), lastChildUpdate: now, lastUpdate: now });
-	void notifyBranch(reply, root).catch((e) =>
+	void notifyBranch(reply, root, tagged).catch((e) =>
 		console.error('[chat] branch notice failed:', e instanceof Error ? e.message : e),
 	);
 }

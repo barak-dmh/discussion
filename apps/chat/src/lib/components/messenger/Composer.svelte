@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { invalidate } from '$app/navigation';
 	import type { Statement } from '@freedi/shared-types';
 	import { t } from '$lib/i18n';
 	import { dirFor } from '$lib/chat/direction';
 	import { senderColour } from '$lib/groups/conversation';
+	import { SCREEN } from '$lib/screens';
 	import { matchPeople, mentionQuery, mentionedIn, type Mention } from '$lib/groups/mentions';
 	import type { MemberSummary } from '$lib/groups/model';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -34,6 +36,8 @@
 	/** Where the @ stands whose list I closed with Esc. */
 	let closedAt = $state(-1);
 	let active = $state(0);
+	/** The members were asked for again since this @ was typed. */
+	let refreshed = false;
 	/** Whoever I chose from the list, the latest first. */
 	let chosen = $state<Mention[]>([]);
 
@@ -53,7 +57,14 @@
 		const at = inputEl?.selectionStart ?? 0;
 		if (at !== caret) active = 0;
 		caret = at;
-		if (!mentionQuery(inputEl?.value ?? '', at)) closedAt = -1;
+		if (!mentionQuery(inputEl?.value ?? '', at)) {
+			closedAt = -1;
+			refreshed = false;
+		} else if (!refreshed) {
+			// Somebody may have joined since this page was opened: they can be tagged too.
+			refreshed = true;
+			void invalidate(SCREEN);
+		}
 	}
 
 	async function choose({ uid, displayName: name }: MemberSummary) {

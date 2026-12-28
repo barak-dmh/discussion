@@ -35,6 +35,8 @@ vi.mock('../groups', () => ({
 		new Map(ids.flatMap((id) => (roleOf(uid, id) ? [[id, roleOf(uid, id)]] : []))),
 }));
 vi.mock('../withoutFunctions', () => ({}));
+const { refuseSuspended } = vi.hoisted(() => ({ refuseSuspended: vi.fn() }));
+vi.mock('../suspensions', () => ({ refuseSuspended }));
 
 import { acceptInvite, getInviteLink, viewInvite } from '../invites';
 
@@ -103,6 +105,12 @@ describe('accepting an invite', () => {
 });
 
 describe('the invite link', () => {
+	it('is not for someone who is suspended', async () => {
+		refuseSuspended.mockRejectedValueOnce({ status: 403 });
+		await expect(getInviteLink(user('admin'), 'g1')).rejects.toMatchObject({ status: 403 });
+		expect(refuseSuspended).toHaveBeenLastCalledWith('admin', ['g1', 'c1']);
+	});
+
 	it('stays the same until an admin resets it, and then the old one is dead', async () => {
 		const old = await tokenFor('admin', 'g1');
 		expect(await tokenFor('admin', 'g1')).toBe(old);

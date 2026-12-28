@@ -31,3 +31,8 @@ export function listTime(ms: number, lang: string, t: Translate, now: number = D
 
 	return dayChip(ms, lang, t, now);
 }
+
+/** When something ends, in the coming days: weekday, date and time. */
+export function untilTime(ms: number, lang: string): string {
+	return new Date(ms).toLocaleString(lang, { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+}

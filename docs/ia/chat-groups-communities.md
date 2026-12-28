@@ -202,7 +202,7 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 
 ## 17. Hiding a message (2026-12-28)
 
-Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (in Hebrew). Reports are in §19. Suspensions are not built yet.
+Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (in Hebrew). Reports are in §19, suspensions in §20.
 
 - **Who:** a group's admin hides messages of members; a community's admin also those of admins, in every group of the community. Nobody hides or brings back their own message. A member who sends the request by hand is refused.
 - **How:** "Hide" next to a message (or in the reaction bar on touch), with a reason. Everyone sees "This message was hidden by an admin" in its place; its reply branch stays open. Admins see "Bring back" there, which first shows them the text, the reason and who hid it.
@@ -242,3 +242,15 @@ Stage 2 of the moderation tools (§17).
 - **At most 20 reports a day** for each person (`chatReportCounts`).
 - **When the only admin is reported,** nobody else can handle it. The person who reports is told so, and so is an only admin who reports somebody. The PRD wants these to reach the app team, but no address was chosen yet.
 - No phone notification: only the bell and a pop-up inside the app.
+
+## 20. Suspending a member (2026-12-28)
+
+Stage 3 of the moderation tools (§17, §19).
+
+- **What it stops:** writing in the group and its branches, editing, reacting, voting and inviting. Reading, reporting and deleting one's own messages stay. The server checks each of them, not only the buttons.
+- **How long:** an hour, 24 hours or 7 days, with a reason. It ends by itself, or an admin ends it early.
+- **Who:** a group's admin suspends members, in that group. A community's admin also suspends group admins, and may choose all the groups of the community. Nobody suspends a community admin (dismiss them first), or ends their own suspension.
+- **Where:** tap a member in the group info, or "Suspend" in a report. Suspending closes the reports about the member; reports of their messages stay open, to be hidden or not.
+- **What they see:** until when and why, in place of the message box, also when it begins or ends while the page is open. They are not told who did it. The rest of the group is not told. The other admins of the group and the community get a notice, and see it in the member list and under "What admins did".
+- **Stored** in `chatSuspensions/{uid}--{group or community}`, which only the server reads and writes. Not in the membership record: a member may change most of their own, and leaving and joining again would undo it.
+- **Known limits:** Freedi's rules know nothing of it, so somebody technical could still write straight to the database. A suspended group admin can still use the admin tools, but cannot write.

@@ -14,6 +14,7 @@ import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { countMembers, rolesOf } from './groups';
 import { buildSubscription } from './groupWrites';
+import { refuseSuspended } from './suspensions';
 import {
 	announcementsIdOf,
 	canInviteDirectly,
@@ -91,6 +92,7 @@ export async function getInviteLink(
 	const groupRole = group ? roles.get(statementId) : null;
 	const canReset = isAdminRole(communityRole) || isAdminRole(groupRole);
 	if (!isActiveRole(communityRole) && !isActiveRole(groupRole)) throw error(403, 'Only members can invite');
+	await refuseSuspended(user.uid, [...new Set([statementId, community.statementId])]);
 
 	if (!canInviteDirectly(community, communityRole, group, groupRole)) {
 		if (reset) throw error(403, 'Only admins can reset the link');

@@ -51,6 +51,9 @@ vi.mock('../conversation', () => ({ getStatement: async (id: string) => docs.get
 vi.mock('../groups', () => ({ readAccessOf: async () => access }));
 vi.mock('../groupWrites', () => ({ MAX_MESSAGE_LENGTH: 4000 }));
 
+const { refuseSuspended } = vi.hoisted(() => ({ refuseSuspended: vi.fn() }));
+vi.mock('../suspensions', () => ({ refuseSuspended }));
+
 import { deleteMessage, editMessage } from '../messageEdit';
 
 const ME = { uid: 'me' } as never;
@@ -146,6 +149,16 @@ describe('editMessage', () => {
 	it('refuses someone who may no longer post', async () => {
 		access.role = 'banned';
 		await expect(editMessage(ME, 'g1', 'm1', 'x')).rejects.toMatchObject({ status: 403 });
+	});
+
+	it('refuses someone who is suspended, who may still delete', async () => {
+		refuseSuspended.mockRejectedValueOnce({ status: 403 });
+		await expect(editMessage(ME, 'g1', 'm1', 'new')).rejects.toMatchObject({ status: 403 });
+		expect(refuseSuspended).toHaveBeenLastCalledWith('me', ['g1', 'c1']);
+		expect(updates).toEqual([]);
+		refuseSuspended.mockClear();
+		await deleteMessage(ME, 'g1', 'm1');
+		expect(refuseSuspended).not.toHaveBeenCalled();
 	});
 
 	it('keeps the group’s last-message preview in step when it is the latest', async () => {

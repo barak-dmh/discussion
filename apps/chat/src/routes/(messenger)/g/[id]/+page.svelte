@@ -33,6 +33,7 @@
 	import { goneText, mayHide } from '$lib/groups/hidden';
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
+	import SuspendedNote from '$lib/components/messenger/SuspendedNote.svelte';
 	import type { ReportTarget } from '$lib/groups/reports';
 	import { parseMentions, type Mention } from '$lib/groups/mentions';
 	import { pendingMessage } from '$lib/groups/pending';
@@ -128,7 +129,7 @@
 		});
 	/** Who may hide it has no need to report it. */
 	const mayReport = (message: Statement) =>
-		data.canReact && message.creatorId !== data.uid && !pendingIds.has(message.statementId) && !mayModerate(message);
+		(data.canReact || data.suspended !== null) && message.creatorId !== data.uid && !pendingIds.has(message.statementId) && !mayModerate(message);
 	let reporting = $state<ReportTarget | null>(null);
 	const askReport = (message: Statement) => (reporting = { kind: 'message', id: message.statementId });
 	const names = $derived(
@@ -452,12 +453,12 @@
 								: ticksFor(row.message, readUpTo)}
 							quoted={row.message.replyTo ? byId.get(row.message.replyTo.statementId) : undefined}
 							reactions={reactions.of(row.message)}
-							onReact={data.canReact && !pendingIds.has(row.message.statementId)
+							onReact={(data.canReact || (data.suspended && mine)) && !pendingIds.has(row.message.statementId)
 								? (message, anchor) => (reactions.target = { message, anchor })
 								: undefined}
 							onShowReactions={(message) => (reactions.shownId = message.statementId)}
 							onReply={data.canPost && !pendingIds.has(row.message.statementId) ? startReply : undefined}
-							onEdit={mine && !pendingIds.has(row.message.statementId) ? own.startEdit : undefined}
+							onEdit={mine && data.canPost && !pendingIds.has(row.message.statementId) ? own.startEdit : undefined}
 							onDelete={mine && !pendingIds.has(row.message.statementId) ? own.askDelete : undefined}
 							onModerate={mayModerate(row.message) ? (message) => (moderating = message) : undefined}
 							onReport={mayReport(row.message) ? askReport : undefined}
@@ -505,7 +506,7 @@
 	{names}
 	canReact={data.canReact}
 	onEdit={data.canPost ? own.startEdit : undefined}
-	onDelete={data.canPost ? own.askDelete : undefined}
+	onDelete={data.canPost || data.suspended ? own.askDelete : undefined}
 	onHide={(message) => (moderating = message)}
 	mayHide={mayModerate}
 	onReport={askReport}
@@ -515,6 +516,7 @@
 
 {#if data.canRead}
 	<footer class="conversation__footer">
+		<SuspendedNote suspended={data.suspended} placeIds={[groupId, data.community.statementId]} />
 		{#if data.canPost}
 			<form
 				method="POST"
@@ -542,6 +544,7 @@
 			>
 				<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
 			</form>
+		{:else if data.suspended}<!-- Said above. -->
 		{:else if data.isAnnouncements}
 			<p class="conversation__note">{$t('Only admins can send messages')}</p>
 		{:else if !isMember}

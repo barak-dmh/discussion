@@ -8,7 +8,9 @@ import { Collections, Role, StatementType } from '@freedi/shared-types';
 import type { Statement, StatementSubscription } from '@freedi/shared-types';
 import type { UnreadGroup } from '$lib/badge';
 import { withLines } from './messageBody';
+import type { Suspended } from '$lib/groups/suspensions';
 import { adminDb } from './firebaseAdmin';
+import { suspensionOf } from './suspensions';
 import { getStatement, toStatement, withTimeout } from './conversation';
 import { votesOf } from './messageVotes';
 import type { Votes } from '$lib/groups/votes';
@@ -265,6 +267,8 @@ export interface GroupLoad {
 	canRead: boolean;
 	canPost: boolean;
 	canReact: boolean;
+	/** I may read, but not write, for now. */
+	suspended: Suspended | null;
 	isAdmin: boolean;
 	isAnnouncements: boolean;
 	messages: Statement[];
@@ -349,7 +353,10 @@ async function openGroup(id: string, uid: string) {
 	const community = await getStatement(group.parentId);
 	if (!community) throw error(404, 'Community not found');
 
-	const { role, communityRole, readable } = await readAccessOf(group, community.statementId, uid);
+	const [{ role, communityRole, readable }, suspended] = await Promise.all([
+		readAccessOf(group, community.statementId, uid),
+		suspensionOf(uid, [id, community.statementId]),
+	]);
 	const isAdmin = isAdminRole(role) || isAdminRole(communityRole);
 
 	return {
@@ -360,8 +367,9 @@ async function openGroup(id: string, uid: string) {
 		policy: policyOf(group),
 		communityPolicy: policyOf(community),
 		canRead: readable,
-		canPost: readable && canPost(group, role, communityRole),
-		canReact: readable && canReact(role, communityRole),
+		canPost: readable && !suspended && canPost(group, role, communityRole),
+		canReact: readable && !suspended && canReact(role, communityRole),
+		suspended,
 		isAdmin,
 		isAnnouncements: isAnnouncements(group),
 	};
@@ -422,6 +430,7 @@ export interface BranchLoad {
 	communityRole: Role | null;
 	canPost: boolean;
 	canReact: boolean;
+	suspended: Suspended | null;
 	isAnnouncements: boolean;
 }
 
@@ -430,7 +439,7 @@ export async function loadBranch(messageId: string, uid: string): Promise<Branch
 	const found = await getStatement(messageId);
 	if (!found || !isMessage(found)) throw error(404, 'Message not found');
 	const [root] = await withLines([found]);
-	const { group, role, communityRole, canRead: readable, canPost, canReact, isAnnouncements } = await openGroup(root.parentId, uid);
+	const { group, role, communityRole, canRead: readable, canPost, canReact, suspended, isAnnouncements } = await openGroup(root.parentId, uid);
 	if (!readable) throw error(403, 'Not allowed');
 	const [replies, { active }, communityAdmins] = await Promise.all([
 		messagesUnder(messageId),
@@ -439,7 +448,7 @@ export async function loadBranch(messageId: string, uid: string): Promise<Branch
 	]);
 	const myVotes = await votesOf(uid, [root, ...replies]);
 
-	return { group, root, replies, myVotes, members: sortMembers(active, uid), communityAdmins, role, communityRole, canPost, canReact, isAnnouncements };
+	return { group, root, replies, myVotes, members: sortMembers(active, uid), communityAdmins, role, communityRole, canPost, canReact, suspended, isAnnouncements };
 }
 
 /**

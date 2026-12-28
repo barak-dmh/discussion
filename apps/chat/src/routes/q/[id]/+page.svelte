@@ -5,7 +5,7 @@
 	import { StatementType } from '@freedi/shared-types';
 	import type { Statement } from '@freedi/shared-types';
 	import type { PageData } from './$types';
-	import { buildTree, sortChildren, type SortMode, type TreeNode } from '$lib/stores/messages';
+	import { buildTree, sortChildren, textReader, type SortMode, type TreeNode } from '$lib/stores/messages';
 	import { buildQaPage, serializeJsonLd } from '$lib/seo/structuredData';
 	import MessageNode from '$lib/components/MessageNode.svelte';
 	import SortMenu from '$lib/components/SortMenu.svelte';
@@ -26,6 +26,11 @@
 	const statements = $derived(live ?? data.statements);
 
 	const root = $derived(data.root);
+	const textOf = $derived(textReader(statements));
+	const rootText = $derived(textOf(root));
+	/** The question itself, and what was written under it. */
+	const rootTitle = $derived(rootText.split('\n', 1)[0]);
+	const rootBody = $derived(rootText.slice(rootTitle.length).trim());
 	// The question's evaluation mode governs every option's face rater in this
 	// conversation. Undefined falls back to the classic agree-disagree scale.
 	const ratingMode = $derived(root.statementSettings?.ratingMode);
@@ -130,6 +135,7 @@
 						options,
 						commentCount,
 						url: `/q/${root.statementId}`,
+						textOf,
 					}),
 				)
 			: null,
@@ -163,8 +169,8 @@
 </script>
 
 <svelte:head>
-	<title>{root.statement} — WizCol-Chat</title>
-	<meta name="description" content={root.statement.slice(0, 160)} />
+	<title>{rootTitle} — WizCol-Chat</title>
+	<meta name="description" content={rootText.replace(/\s+/g, ' ').slice(0, 160)} />
 	{#if !data.indexable}
 		<meta name="robots" content="noindex" />
 	{/if}
@@ -192,7 +198,8 @@
 <main class="question">
 	<div class="conversation">
 		<header class="conversation__header">
-			<h2 class="conversation__title" dir="auto">{root.statement}</h2>
+			<h2 class="conversation__title" dir="auto">{rootTitle}</h2>
+			{#if rootBody}<p class="conversation__body" dir="auto">{rootBody}</p>{/if}
 			<p class="conversation__meta muted">
 				{$tp('by {{name}}', { name: root.creator?.displayName ?? $t('Anonymous') })}
 			</p>
@@ -342,6 +349,11 @@
 			font-size: 1.25rem;
 			line-height: 1.35;
 			margin-bottom: var(--space-xs);
+		}
+		&__body {
+			margin: 0 0 var(--space-sm);
+			white-space: pre-line;
+			overflow-wrap: anywhere;
 		}
 		&__meta {
 			font-size: 0.85rem;

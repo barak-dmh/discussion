@@ -271,6 +271,8 @@ export interface GroupLoad {
 	myVotes: Votes;
 	waiting: StatementSubscription[];
 	members: MemberSummary[];
+	/** Only for an admin of the group alone: whose messages they may not hide. */
+	communityAdmins: string[];
 	/** My messages up to this time are read by every other member (two ticks). */
 	readByAllUpTo: number | null;
 	/** When I opened the group before this visit, for the unread divider. */
@@ -289,6 +291,28 @@ async function membersOf(statementId: string): Promise<{ active: MemberSummary[]
 		active: subs.filter((s) => isActiveRole(s.role)).map(toMemberSummary),
 		waiting: subs.filter((s) => s.role === Role.waiting),
 	};
+}
+
+/**
+ * The community's admins, for a group's admin who is not one of them: what they
+ * wrote cannot be hidden from there, only reported. Empty for anybody else, whose
+ * screen has no use for it.
+ */
+export async function communityAdminsFor(
+	{ role, communityRole }: { role: Role | null; communityRole: Role | null },
+	communityId: string,
+): Promise<string[]> {
+	if (!isAdminRole(role) || isAdminRole(communityRole)) return [];
+	const snap = await withTimeout(
+		adminDb
+			.collection(SUBSCRIPTIONS)
+			.where('statementId', '==', communityId)
+			.where('role', 'in', [Role.admin, Role.creator])
+			.get(),
+		'community admins',
+	);
+
+	return snap.docs.map((d) => (d.data() as StatementSubscription).userId);
 }
 
 /** The caller's roles around a group, and whether they may read it. */
@@ -362,10 +386,14 @@ async function messagesUnder(parentId: string): Promise<Statement[]> {
 export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 	const base = await openGroup(id, uid);
 	const { isAdmin } = base;
-	if (!base.canRead) return { ...base, messages: [], myVotes: {}, waiting: [], members: [], readByAllUpTo: null, myLastRead: 0 };
+	if (!base.canRead) return { ...base, messages: [], myVotes: {}, waiting: [], members: [], communityAdmins: [], readByAllUpTo: null, myLastRead: 0 };
 
 	const messages = await messagesUnder(id);
-	const [{ active, waiting }, myVotes] = await Promise.all([membersOf(id), votesOf(uid, messages)]);
+	const [{ active, waiting }, myVotes, communityAdmins] = await Promise.all([
+		membersOf(id),
+		votesOf(uid, messages),
+		communityAdminsFor(base, base.community.statementId),
+	]);
 	const me = active.find((m) => m.uid === uid);
 
 	return {
@@ -374,6 +402,7 @@ export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 		myVotes,
 		waiting: isAdmin ? waiting : [],
 		members: sortMembers(active, uid),
+		communityAdmins,
 		readByAllUpTo: readByAllUpTo(active, uid),
 		myLastRead: me?.lastRead ?? 0,
 	};
@@ -387,6 +416,8 @@ export interface BranchLoad {
 	/** My votes on the message and its replies. */
 	myVotes: Votes;
 	members: MemberSummary[];
+	/** As in `GroupLoad`. */
+	communityAdmins: string[];
 	role: Role | null;
 	communityRole: Role | null;
 	canPost: boolean;
@@ -401,10 +432,14 @@ export async function loadBranch(messageId: string, uid: string): Promise<Branch
 	const [root] = await withLines([found]);
 	const { group, role, communityRole, canRead: readable, canPost, canReact, isAnnouncements } = await openGroup(root.parentId, uid);
 	if (!readable) throw error(403, 'Not allowed');
-	const [replies, { active }] = await Promise.all([messagesUnder(messageId), membersOf(group.statementId)]);
+	const [replies, { active }, communityAdmins] = await Promise.all([
+		messagesUnder(messageId),
+		membersOf(group.statementId),
+		communityAdminsFor({ role, communityRole }, group.parentId),
+	]);
 	const myVotes = await votesOf(uid, [root, ...replies]);
 
-	return { group, root, replies, myVotes, members: sortMembers(active, uid), role, communityRole, canPost, canReact, isAnnouncements };
+	return { group, root, replies, myVotes, members: sortMembers(active, uid), communityAdmins, role, communityRole, canPost, canReact, isAnnouncements };
 }
 
 /**

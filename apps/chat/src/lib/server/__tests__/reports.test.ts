@@ -165,6 +165,13 @@ describe('reports', () => {
 		expect(await report(as('dana'), 'g1', { kind: 'member', id: 'boss' }, 'offensive', '')).toEqual({ heard: false });
 	});
 
+	it('say so also when the only admin who could handle it is the one who reports', async () => {
+		db.delete('statementsSubscribe/chief--c1');
+		expect(await report(as('boss'), 'g1', { kind: 'member', id: 'dana' }, 'offensive', '')).toEqual({ heard: false });
+		expect(noticesTo()).toEqual([]);
+		expect(await only()).toMatchObject({ aboutName: 'dana' });
+	});
+
 	it('leave hiding an admin’s message to the community’s admins', async () => {
 		member('writer', 'g1', 'admin');
 		await report(as('dana'), 'g1', M1, 'spam', '');

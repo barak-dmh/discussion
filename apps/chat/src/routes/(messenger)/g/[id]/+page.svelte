@@ -3,7 +3,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
-	import type { Statement } from '@freedi/shared-types';
+	import { Role, type Statement } from '@freedi/shared-types';
 	import type { ActionData, PageData } from './$types';
 	import { lang, t, tp } from '$lib/i18n';
 	import { markGroupsSeen } from '$lib/groups/markSeen';
@@ -118,11 +118,14 @@
 	/** The message an admin was asked to hide or to bring back. */
 	let moderating = $state<Statement | null>(null);
 	const roleOf = $derived(new Map(data.members.map((m) => [m.uid, m.role])));
-	/** The page does not know the community's admins: the server refuses the rest. */
+	const communityAdmins = $derived(new Set(data.communityAdmins));
 	const mayModerate = (message: Statement) =>
 		message.creatorId !== data.uid &&
 		!pendingIds.has(message.statementId) &&
-		mayHide({ group: data.role, community: data.communityRole }, { group: roleOf.get(message.creatorId), community: null });
+		mayHide({ group: data.role, community: data.communityRole }, {
+			group: roleOf.get(message.creatorId),
+			community: communityAdmins.has(message.creatorId) ? Role.admin : null,
+		});
 	/** Who may hide it has no need to report it. */
 	const mayReport = (message: Statement) =>
 		data.canReact && message.creatorId !== data.uid && !pendingIds.has(message.statementId) && !mayModerate(message);

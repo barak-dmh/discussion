@@ -8,6 +8,7 @@
 	import NotificationListener from '$lib/components/notifications/NotificationListener.svelte';
 	import ToastOverlay from '$lib/components/notifications/ToastOverlay.svelte';
 	import { initInstallCapture } from '$lib/installPrompt';
+	import DesktopUpdate from '$lib/components/DesktopUpdate.svelte';
 	import ScreenKeeper from '$lib/components/ScreenKeeper.svelte';
 	import { finishForgetting } from '$lib/push';
 
@@ -34,6 +35,7 @@
 
 <!-- Every screen sits in this shell and brings its own AppBar. -->
 <div class="messenger" class:messenger--split={split}>
+	<DesktopUpdate />
 	{@render children()}
 </div>
 

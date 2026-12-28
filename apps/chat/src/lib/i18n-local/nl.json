@@ -184,5 +184,7 @@
   "What is it? (optional)": "Wat is het? (optioneel)",
   "This is not a web address. It should start with https://": "Dit is geen webadres. Het moet beginnen met https://",
   "Add": "Toevoegen",
-  "Open picture": "Afbeelding openen"
+  "Open picture": "Afbeelding openen",
+  "A new version of the app is available.": "Er is een nieuwe versie van de app.",
+  "Open the file you downloaded. Quit WizCol-Chat (⌘Q), drag the new one to the Applications folder, and choose Replace.": "Open het gedownloade bestand. Sluit WizCol-Chat helemaal af (⌘Q), sleep de nieuwe app naar de map Apps en kies ‘Vervang’."
 }

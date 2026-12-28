@@ -101,7 +101,7 @@ async function adminsOf(group: Statement): Promise<string[]> {
 
 /**
  * Reports a message or a member. A second report by the same person changes
- * nothing while the first is open. `heard`: whether there is anybody who can handle it.
+ * nothing while the first is open. `heard`: whether an admin other than whoever reports it can handle it.
  */
 export async function report(
 	user: SessionUser,
@@ -115,8 +115,7 @@ export async function report(
 		target.kind === 'message' ? await aboutMessage(user, groupId, target.id) : await aboutMember(groupId, target.id);
 	if (about.aboutId === user.uid) throw error(400, 'You cannot report yourself');
 
-	const admins = (await adminsOf(group)).filter((uid) => uid !== about.aboutId);
-	const told = admins.filter((uid) => uid !== user.uid);
+	const told = (await adminsOf(group)).filter((uid) => uid !== about.aboutId && uid !== user.uid);
 	const now = Date.now();
 	const today = new Date(now).toISOString().slice(0, 10);
 	const countRef = adminDb.collection(COUNTS).doc(user.uid);
@@ -150,7 +149,7 @@ export async function report(
 	// The report is kept: a notice that fails is logged and undoes nothing.
 	if (isNew) await tellAdmins(group, about, reason, told, now).catch(logError('admins not told of a report'));
 
-	return { heard: admins.length > 0 };
+	return { heard: told.length > 0 };
 }
 
 const logError = (what: string) => (e: unknown) =>

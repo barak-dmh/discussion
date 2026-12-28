@@ -233,11 +233,11 @@ Stored as in every Freedi product: a title, and paragraphs under it.
 
 Stage 2 of the moderation tools (§17).
 
-- **Who reports:** any member, a message of somebody else ("Report" next to it, or in the reaction bar on touch) or another member (tap them in the group info). With a reason, and a few words if they like. Whoever may hide a message sees "Hide" there instead of "Report".
+- **Who reports:** any member, a message of somebody else ("Report" next to it, or in the reaction bar on touch) or another member (tap them in the group info). With a reason, and a few words if they like. Whoever may hide a message sees "Hide" there instead of "Report"; a group's admin reports what a community's admin wrote.
 - **Who sees it:** the group's admins and the community's, in the bell and under "Reports" in the group info. Never the person it is about, also when they are an admin. Admins see who reported; the writer is not told.
 - **One row for each message or member**, with the number of reports. The same person counts once while it is open.
 - **What an admin does:** goes to the message, hides it (§17), or closes the reports without action. Hiding a message anywhere closes its reports. Closing takes the notice away from every admin. If a new report came since the admin looked, closing is refused.
 - **Stored** in `chatReports/{m_<message> | u_<group>_<member>}`, which only the server reads and writes. It has no copy of the message's text: admins see what the message says now, and whether it was edited since. Closing deletes the document; `chatModerationLog` keeps who closed it, when, and the reasons.
 - **At most 20 reports a day** for each person (`chatReportCounts`).
-- **When the only admin is reported,** nobody else can handle it. The person who reports is told so. The PRD wants these to reach the app team, but no address was chosen yet.
+- **When the only admin is reported,** nobody else can handle it. The person who reports is told so, and so is an only admin who reports somebody. The PRD wants these to reach the app team, but no address was chosen yet.
 - No phone notification: only the bell and a pop-up inside the app.

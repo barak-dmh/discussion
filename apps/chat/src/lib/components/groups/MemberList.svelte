@@ -1,11 +1,13 @@
 <!--
   The members of a group or community. An admin taps a member to make them an
   admin or to undo that, through the page's `?/setAdmin`. A member may report
-  another one.
+  another one, and an admin suspend one for a while.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { t } from '$lib/i18n';
+	import { untilTime } from '$lib/groups/dates';
+	import type { Suspended } from '$lib/groups/suspensions';
+	import { lang, t, tp } from '$lib/i18n';
 	import { isAdminRole, type MemberSummary } from '$lib/groups/model';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/messenger/Icon.svelte';
@@ -19,6 +21,9 @@
 		canManage = false,
 		community = false,
 		onreport,
+		suspensionOf,
+		canSuspend,
+		onsuspend,
 	}: {
 		members: MemberSummary[];
 		title: string;
@@ -28,6 +33,11 @@
 		community?: boolean;
 		/** Asks to report a member to the admins. Missing where that is not possible. */
 		onreport?: (member: MemberSummary) => void;
+		/** For admins: whether a member is suspended now. */
+		suspensionOf?: (uid: string) => Suspended | undefined;
+		canSuspend?: (member: MemberSummary) => boolean;
+		/** Asks to suspend a member, or to end it. */
+		onsuspend?: (member: MemberSummary) => void;
 	} = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -53,9 +63,11 @@
 <h3 class="members__title">{title}</h3>
 <ul class="members">
 	{#each members as member (member.uid)}
+		{@const suspended = suspensionOf?.(member.uid)}
 		<li>
 			<ListRow
 				title={member.uid === uid ? $t('You') : member.displayName}
+				subtitle={suspended ? $tp('Suspended until {{time}}', { time: untilTime(suspended.until, $lang) }) : undefined}
 				onclick={canChange(member) || (onreport && member.uid !== uid) ? () => choose(member) : undefined}
 			>
 				{#snippet leading()}<Avatar name={member.displayName} photoURL={member.photoURL} size={44} />{/snippet}
@@ -90,6 +102,19 @@
 			<input type="hidden" name="memberId" value={chosen.uid} />
 			<input type="hidden" name="admin" value={chosenIsAdmin ? 'false' : 'true'} />
 			<h2 id="member-title" dir="auto">{chosen.displayName}</h2>
+			{#if onsuspend && canSuspend?.(chosen)}
+				<button
+					type="button"
+					class="members__report"
+					onclick={() => {
+						dialog?.close();
+						if (chosen) onsuspend(chosen);
+					}}
+					><Icon name="clock" size={20} />{suspensionOf?.(chosen.uid)
+						? $t('End the suspension')
+						: $t('Suspend this member')}</button
+				>
+			{/if}
 			{#if onreport}
 				<button
 					type="button"

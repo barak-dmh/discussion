@@ -44,6 +44,7 @@ vi.mock('../firebaseAdmin', () => {
 });
 const roleOf = (uid: string, id: string) => db.get(`statementsSubscribe/${uid}--${id}`)?.role;
 vi.mock('../conversation', () => ({ getStatement: async (id: string) => db.get(`statements/${id}`) ?? null }));
+vi.mock('../suspensions', () => ({ suspendedIn: async () => [] }));
 vi.mock('../groupPush', () => ({ settingsOf: async () => new Map() }));
 vi.mock('../messageBody', () => ({ withLines: async (messages: Row[]) => messages }));
 vi.mock('../groups', () => ({
@@ -58,7 +59,7 @@ vi.mock('../groupWrites', () => {
 
 	return {
 		groupOfMine,
-		messageToRespondTo: async (user: { uid: string }, groupId: string, id: string) => {
+		messageOfMyGroup: async (user: { uid: string }, groupId: string, id: string) => {
 			await groupOfMine(user, groupId);
 
 			return db.get(`statements/${id}`);
@@ -66,7 +67,7 @@ vi.mock('../groupWrites', () => {
 	};
 });
 
-import { closeMessageReports, dismissReports, report, viewModeration } from '../reports';
+import { closeMessageReports, dismissReports, forgetSuspended, report, tellAdminsSuspended, viewModeration } from '../reports';
 
 const as = (uid: string) => ({ uid, displayName: uid.toUpperCase() }) as never;
 const listReports = async (user: never, groupId: string) => (await viewModeration(user, groupId)).reports;
@@ -209,6 +210,14 @@ describe('reports', () => {
 			{ action: 'hide' },
 		]);
 		expect((await viewModeration(as('chief'), 'g1')).actions).toHaveLength(3);
+	});
+
+	it('are not the only news: the other admins hear of a suspension, until it is ended', async () => {
+		const group = db.get('statements/g1') as never;
+		await tellAdminsSuspended(as('boss'), group, 'dana', 'spam', 1);
+		expect(noticesTo()).toEqual(['chief']);
+		await forgetSuspended(group, 'dana');
+		expect(noticesTo()).toEqual([]);
 	});
 
 	it('stop at 20 a day for each person', async () => {

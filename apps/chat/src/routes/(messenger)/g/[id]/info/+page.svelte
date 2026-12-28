@@ -12,12 +12,25 @@
 	import ListRow from '$lib/components/messenger/ListRow.svelte';
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
 	import RowButton from '$lib/components/messenger/RowButton.svelte';
+	import SuspendDialog from '$lib/components/messenger/SuspendDialog.svelte';
+	import type { MemberSummary } from '$lib/groups/model';
 	import type { ReportTarget } from '$lib/groups/reports';
+	import { maySuspend, type SuspendedMember } from '$lib/groups/suspensions';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let reporting = $state<ReportTarget | null>(null);
-	let sent = $state(0);
+	/** Changes when I did something that the admins' lists show. */
+	let done = $state(0);
+	/** For admins: who is suspended here, or in the whole community. */
+	let suspendedNow = $state<SuspendedMember[]>([]);
+	let suspending = $state<{ uid: string; name: string; now?: SuspendedMember } | null>(null);
+	const suspensionOf = (uid: string) => suspendedNow.filter((s) => s.uid === uid).sort((a, b) => b.until - a.until)[0];
+	const askSuspend = (uid: string, name: string) => (suspending = { uid, name, now: suspensionOf(uid) });
+	/** The page does not know the community's admins: the server refuses the rest. */
+	const canSuspend = (member: MemberSummary) =>
+		member.uid !== data.uid &&
+		maySuspend({ group: data.role, community: data.communityRole }, { group: member.role, community: null });
 
 	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : data.group.statement);
 	const isMember = $derived(
@@ -54,7 +67,7 @@
 		<ListRow href={`/c/${data.community.statementId}`} title={data.community.statement} subtitle={$t('Community')}>
 			{#snippet leading()}<GroupIcon name={data.community.statement} community size={44} />{/snippet}
 		</ListRow>
-		{#if (isMember || data.isAdmin) && !data.isAnnouncements}<InviteLink statementId={data.group.statementId} name={data.group.statement} />{/if}
+		{#if (isMember || data.isAdmin) && !data.isAnnouncements && !data.suspended}<InviteLink statementId={data.group.statementId} name={data.group.statement} />{/if}
 		{#if data.isAdmin && !data.isAnnouncements}<RenameContainer name={data.group.statement} />{/if}
 	</section>
 
@@ -68,7 +81,7 @@
 
 	{#if data.isAdmin}
 		{#key data.group.statementId}
-			<section class="info__card info__card--padded"><Reports groupId={data.group.statementId} {sent} /></section>
+			<section class="info__card info__card--padded"><Reports groupId={data.group.statementId} {done} bind:suspended={suspendedNow} onsuspend={askSuspend} /></section>
 		{/key}
 	{/if}
 
@@ -80,7 +93,10 @@
 			creatorId={data.group.creatorId}
 			canManage={data.isAdmin && !data.isAnnouncements}
 			community={data.isAnnouncements}
-			onreport={data.canReact ? (member) => (reporting = { kind: 'member', id: member.uid, name: member.displayName }) : undefined}
+			suspensionOf={data.isAdmin ? suspensionOf : undefined}
+			onsuspend={(member) => askSuspend(member.uid, member.displayName)}
+			{canSuspend}
+			onreport={data.canReact || data.suspended ? (member) => (reporting = { kind: 'member', id: member.uid, name: member.displayName }) : undefined}
 		/>
 	</section>
 
@@ -93,7 +109,12 @@
 	{/if}
 </main>
 
-<ReportDialog bind:target={reporting} onsent={() => sent++} />
+<ReportDialog bind:target={reporting} onsent={() => done++} />
+<SuspendDialog
+	bind:target={suspending}
+	mayWide={data.communityRole === 'admin' || data.communityRole === 'statement-creator'}
+	ondone={() => done++}
+/>
 
 <style lang="scss">
 	.info {

@@ -509,6 +509,7 @@
 	.composer__reply-text {
 		font-size: 0.85rem;
 		color: var(--text-muted);
+		unicode-bidi: plaintext;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;

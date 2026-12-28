@@ -1,3 +1,6 @@
+import { splitMentions } from '$lib/groups/mentions';
+import { linksIn } from './links';
+
 /** The first letter that has a direction: group 1 is set when it is right-to-left. */
 const FIRST_STRONG = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]|([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC])/;
 
@@ -15,4 +18,20 @@ export function textDirection(text: string): 'ltr' | 'rtl' | null {
  */
 export function dirFor(text: string): 'auto' | undefined {
 	return textDirection(text) ? 'auto' : undefined;
+}
+
+/**
+ * The side on which the last line of a message ends, as the browser lays it out
+ * with `unicode-bidi: plaintext`: every line by its own first letter, where links
+ * and tagged names do not count, and left-to-right when there is none. Null for a
+ * message without any letters, which follows the page.
+ */
+export function lastLineDirection(text: string, names: string[] = []): 'ltr' | 'rtl' | null {
+	if (!textDirection(text)) return null;
+	const words = linksIn(text.slice(text.lastIndexOf('\n') + 1))
+		.flatMap((part) => (part.type === 'text' ? splitMentions(part.text, names) : []))
+		.filter((piece) => !piece.tagged)
+		.map((piece) => piece.text);
+
+	return textDirection(words.join(' ')) ?? 'ltr';
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Statement } from '@freedi/shared-types';
 	import { isRTL, lang, t, tp } from '$lib/i18n';
-	import { dirFor, textDirection } from '$lib/chat/direction';
+	import { lastLineDirection } from '$lib/chat/direction';
 	import { clockTime } from '$lib/groups/dates';
 	import { goneText, isHidden } from '$lib/groups/hidden';
 	import { fullText } from '$lib/groups/messageText';
@@ -73,13 +73,10 @@
 	const goneKey = $derived(goneText(message));
 	const gone = $derived(goneKey !== null);
 	const text = $derived(fullText(message));
-	// `dir="auto"` text that runs against the page puts its last line's free end on
+	// Each line has its own direction. A last line that runs against the page has its free end on
 	// the other side, so the time gets a line of its own instead of a reserved gap.
-	const against = $derived.by(() => {
-		const direction = textDirection(text);
-
-		return direction !== null && (direction === 'rtl') !== isRTL($lang);
-	});
+	const lastLine = $derived(lastLineDirection(text, message.mentions?.map((m) => m.name)));
+	const against = $derived(lastLine !== null && (lastLine === 'rtl') !== isRTL($lang));
 	const colour = $derived(senderColour(message.creatorId));
 	const replyColour = $derived(senderColour(quoted?.creatorId ?? message.replyTo?.creatorDisplayName ?? ''));
 
@@ -137,6 +134,7 @@
 	class:msg--mine={mine}
 	class:msg--first={firstInRun}
 	class:msg--against={against}
+	class:msg--wordless={lastLine === null}
 	class:msg--reacted={summary.total > 0 && !gone}
 	class:msg--can-react={Boolean(onReact) && !gone}
 	class:msg--gone={gone}
@@ -175,7 +173,7 @@
 			<Attachments {text} />
 		{/if}
 
-		<span class="msg__text" dir={gone ? undefined : dirFor(text)}>{#if goneKey}{$t(goneKey)}{:else}<LinkedText {text} mentions={message.mentions} />{/if}<span class="msg__spacer" aria-hidden="true"></span></span>
+		<span class="msg__text">{#if goneKey}{$t(goneKey)}{:else}<LinkedText {text} mentions={message.mentions} />{/if}<span class="msg__spacer" aria-hidden="true"></span></span>
 
 		{#if onModerate && isHidden(message) && !message.deletedAt}
 			<button type="button" class="msg__restore" onclick={() => onModerate(message)}>{$t('Bring back')}</button>
@@ -374,6 +372,7 @@
 	.msg__quote-text {
 		font-size: 0.85rem;
 		color: var(--text-muted);
+		unicode-bidi: plaintext;
 		display: -webkit-box;
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
@@ -397,7 +396,11 @@
 		cursor: pointer;
 	}
 	.msg__text {
+		display: block;
 		white-space: pre-wrap;
+		// Every line by its own first letter, on its own side, as in the box where it was written.
+		unicode-bidi: plaintext;
+		text-align: start;
 		font-size: 0.95rem;
 		line-height: 1.35;
 	}
@@ -412,8 +415,11 @@
 			display: none;
 		}
 	}
+	// Only emojis or digits, or the note that a message is gone: these follow the page.
+	.msg--wordless .msg__text {
+		unicode-bidi: normal;
+	}
 	.msg--against .msg__text {
-		display: block;
 		padding-bottom: 0.9rem;
 		min-width: calc(var(--time-chars, 5) * 0.42rem + 2.4rem);
 	}

@@ -199,7 +199,7 @@
 	<div class="conversation">
 		<header class="conversation__header">
 			<h2 class="conversation__title" dir="auto">{rootTitle}</h2>
-			{#if rootBody}<p class="conversation__body" dir="auto">{rootBody}</p>{/if}
+			{#if rootBody}<p class="conversation__body">{rootBody}</p>{/if}
 			<p class="conversation__meta muted">
 				{$tp('by {{name}}', { name: root.creator?.displayName ?? $t('Anonymous') })}
 			</p>
@@ -353,6 +353,7 @@
 		&__body {
 			margin: 0 0 var(--space-sm);
 			white-space: pre-line;
+			unicode-bidi: plaintext;
 			overflow-wrap: anywhere;
 		}
 		&__meta {

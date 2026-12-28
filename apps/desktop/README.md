@@ -44,4 +44,7 @@ Keep other releases of this repo from being marked "latest", or the links break.
 
 The installers are not signed, so a Mac and Windows warn about them; `/download` explains what to
 click. Signing needs an Apple Developer ID and a Windows code-signing certificate.
-The app does not update itself: a change in this folder needs a new download.
+The app does not update itself: a change in this folder needs a new download. The site tells people:
+in an app older than the newest release it shows "A new version of the app is available"
+(`DesktopUpdate.svelte`), within some hours of publishing. It knows the version from the browser
+identification, `WizCol-Chat/0.1.0`, so keep `productName` as it is.

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { desktop } from '$lib/desktop';
 	import { INSTALLERS, platformOf, platformsFor, type Platform } from '$lib/downloads';
 	import { t } from '$lib/i18n';
 	import { canPromptInstall, promptNativeInstall } from '$lib/installPrompt';
@@ -14,11 +15,15 @@
 	let mine = $state<Platform | null>(null);
 	let qr = $state('');
 	let copied = $state(false);
+	/** Opened in the desktop app: a Mac does not replace an app that is running. */
+	let updating = $state(false);
 	const link = $derived(`${page.url.origin}/download`);
 
 	const steps: Record<Platform, string[]> = $derived({
 		mac: [
-			$t('Open the file you downloaded, and drag WizCol-Chat to the Applications folder.'),
+			updating
+				? $t('Open the file you downloaded. Quit WizCol-Chat (⌘Q), drag the new one to the Applications folder, and choose Replace.')
+				: $t('Open the file you downloaded, and drag WizCol-Chat to the Applications folder.'),
 			$t('Open WizCol-Chat. The first time, macOS says it cannot check the app: click Done.'),
 			$t('In System Settings, open Privacy & Security, scroll down, and click Open Anyway.'),
 		],
@@ -31,6 +36,7 @@
 	});
 
 	onMount(async () => {
+		updating = desktop() !== undefined;
 		mine = platformOf(navigator.userAgent, navigator.maxTouchPoints);
 		if (mine === 'android' || mine === 'ios') return;
 		const { renderSVG } = await import('uqr');

@@ -184,5 +184,7 @@
   "What is it? (optional)": "ما هذا؟ (اختياري)",
   "This is not a web address. It should start with https://": "هذا ليس عنوان ويب. يجب أن يبدأ بـ ⁦https://⁩",
   "Add": "إضافة",
-  "Open picture": "فتح الصورة"
+  "Open picture": "فتح الصورة",
+  "A new version of the app is available.": "يتوفر إصدار جديد من التطبيق.",
+  "Open the file you downloaded. Quit WizCol-Chat (⌘Q), drag the new one to the Applications folder, and choose Replace.": "افتح الملف الذي نزّلته. أغلق WizCol-Chat تمامًا (⌘Q)، واسحب التطبيق الجديد إلى مجلد التطبيقات (Applications)، ثم اختر „استبدال” (Replace)."
 }

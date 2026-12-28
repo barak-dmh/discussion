@@ -184,5 +184,7 @@
   "What is it? (optional)": "מה זה? (לא חובה)",
   "This is not a web address. It should start with https://": "זו לא כתובת של אתר. היא צריכה להתחיל ב-⁦https://⁩",
   "Add": "הוספה",
-  "Open picture": "פתיחת התמונה"
+  "Open picture": "פתיחת התמונה",
+  "A new version of the app is available.": "יש גרסה חדשה של האפליקציה.",
+  "Open the file you downloaded. Quit WizCol-Chat (⌘Q), drag the new one to the Applications folder, and choose Replace.": "פתחו את הקובץ שהורדתם. צאו מ-WizCol-Chat (⌘Q), גררו את האפליקציה החדשה לתיקיית היישומים (Applications) ובחרו „החלף” (Replace)."
 }

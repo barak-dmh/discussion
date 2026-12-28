@@ -184,5 +184,7 @@
   "What is it? (optional)": "Was ist das? (optional)",
   "This is not a web address. It should start with https://": "Das ist keine Webadresse. Sie sollte mit https:// beginnen",
   "Add": "Hinzufügen",
-  "Open picture": "Bild öffnen"
+  "Open picture": "Bild öffnen",
+  "A new version of the app is available.": "Eine neue Version der App ist verfügbar.",
+  "Open the file you downloaded. Quit WizCol-Chat (⌘Q), drag the new one to the Applications folder, and choose Replace.": "Öffne die heruntergeladene Datei. Beende WizCol-Chat (⌘Q), ziehe die neue App in den Ordner „Programme“ und wähle „Ersetzen“."
 }

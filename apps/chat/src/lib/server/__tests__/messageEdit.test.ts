@@ -20,17 +20,17 @@ vi.mock('../firebaseAdmin', () => ({
 		collection: (name: string) => ({
 			doc: (id: string) => `${name}/${id}`,
 			where: (field: string) => ({
-				where: () => 'paragraphs/',
+				where: () => ({
+					get: async () => ({ docs: paragraphs.map((p) => ({ ref: { id: p.statementId }, data: () => ({ parentId: 'm1', ...p }) })) }),
+				}),
 				get: async () => ({ docs: (found.get(`${name}:${field}`) ?? []).map((ref) => ({ ref })) }),
 			}),
 		}),
 		runTransaction: async (run: (tx: unknown) => Promise<void>) =>
 			run({
-				get: async (ref: string) => {
+				get: async (ref: string | { get: () => unknown }) => {
+					if (typeof ref !== 'string') return ref.get();
 					const [collection, id] = ref.split('/');
-					if (collection === 'paragraphs') {
-						return { docs: paragraphs.map((p) => ({ ref: { id: p.statementId }, data: () => p })) };
-					}
 					if (collection === 'chatHidden') return { data: () => (hidden.has(id) ? {} : undefined) };
 					const data = fresh.get(id) ?? docs.get(id);
 
@@ -104,6 +104,13 @@ describe('editMessage', () => {
 		expect(updates.find((u) => u.id === 'statements/g1')?.data.lastSubStatements).toEqual([
 			{ statementId: 'm1', statement: 'old', description: 'Tuesday' },
 		]);
+	});
+
+	it('compares with the paragraphs, since the description may be cut short', async () => {
+		docs.set('m1', message({ description: 'Monday | at...' }));
+		paragraphs.push({ statementId: 'p0', statement: 'Monday', order: 0 }, { statementId: 'p1', statement: 'at 10', order: 1 });
+		await editMessage(ME, 'g1', 'm1', 'old\nMonday\nat 10');
+		expect(updates).toHaveLength(0);
 	});
 
 	it('saves nothing when no line changed', async () => {

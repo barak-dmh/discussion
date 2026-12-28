@@ -6,6 +6,7 @@ import { error } from '@sveltejs/kit';
 import { Collections, ParagraphType, SourceApp, StatementType, createParagraphChildStatement } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
 import type { DocumentReference, Transaction } from 'firebase-admin/firestore';
+import { inOrder, linesFrom } from '$lib/groups/messageText';
 import { adminDb } from './firebaseAdmin';
 
 const statements = () => adminDb.collection(Collections.statements);
@@ -15,16 +16,37 @@ export interface StoredParagraph {
 	data: Statement;
 }
 
-/** In reading order. Those that Freedi's functions made have no `order`, only a time. */
+const MAX_IDS_PER_QUERY = 30;
+
+/** These messages with all their later lines. Only those that have a `description` have any. */
+export async function withLines<T extends Statement>(messages: T[]): Promise<T[]> {
+	const ids = messages.filter((m) => m.description).map((m) => m.statementId);
+	const asked = [];
+	for (let i = 0; i < ids.length; i += MAX_IDS_PER_QUERY) {
+		asked.push(
+			statements()
+				.where('parentId', 'in', ids.slice(i, i + MAX_IDS_PER_QUERY))
+				.where('statementType', '==', StatementType.paragraph)
+				.get(),
+		);
+	}
+	const found = await Promise.all(asked);
+
+	return messages.map(linesFrom(found.flatMap((snap) => snap.docs.map((doc) => doc.data() as Statement))));
+}
+
+/** In reading order. */
 export async function readParagraphs(tx: Transaction, messageId: string): Promise<StoredParagraph[]> {
 	const found = await tx.get(
 		statements().where('parentId', '==', messageId).where('statementType', '==', StatementType.paragraph),
 	);
-	const place = ({ data }: StoredParagraph) => data.order ?? data.createdAt ?? 0;
+	const stored = found.docs.map((doc) => {
+		const data = doc.data() as Statement;
 
-	return found.docs
-		.map((doc) => ({ ref: doc.ref, data: doc.data() as Statement }))
-		.sort((a, b) => place(a) - place(b));
+		return { ref: doc.ref, data, order: data.order, createdAt: data.createdAt };
+	});
+
+	return inOrder(stored).map(({ ref, data }) => ({ ref, data }));
 }
 
 function newParagraph(message: Statement, content: string, order: number): Statement {

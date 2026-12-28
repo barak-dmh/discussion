@@ -55,6 +55,8 @@ describe('searchMessages', () => {
 	it('finds words in the later lines of a message', async () => {
 		rows.push(message('lines', 'g1', 'Shopping', 7, { description: 'bread\n\nolive oil' }));
 		expect(await ids('olive', 'g1')).toEqual(['lines']);
+		rows.push({ statementId: 'p', parentId: 'lines', statementType: 'paragraph', statement: 'black pepper', order: 0 });
+		expect(await ids('pepper', 'g1')).toEqual(['lines']);
 	});
 
 	beforeEach(() => {

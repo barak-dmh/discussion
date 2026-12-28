@@ -21,6 +21,16 @@
       "collectionGroup": "statements",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "parents", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "accessScope", "order": "ASCENDING" },
+        { "fieldPath": "statementType", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "statements",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "isRoot", "order": "ASCENDING" },
         { "fieldPath": "visibility", "order": "ASCENDING" },
         { "fieldPath": "lastActivityAt", "order": "DESCENDING" }

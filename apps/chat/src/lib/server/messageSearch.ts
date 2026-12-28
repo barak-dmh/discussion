@@ -13,6 +13,7 @@ import type { Votes } from '$lib/groups/votes';
 import { getStatement, toStatement, withTimeout } from './conversation';
 import { adminDb } from './firebaseAdmin';
 import { loadMyChats, readAccessOf } from './groups';
+import { withLines } from './messageBody';
 import { votesOf } from './messageVotes';
 
 const IN_ONE_GROUP = 2000;
@@ -58,7 +59,7 @@ async function messagesOf(groupId: string, limit: number): Promise<Statement[]> 
 	}
 	const replies = await withTimeout(Promise.all(asked), 'search replies');
 
-	return [...messages, ...replies.flatMap((s) => s.docs.map((d) => d.data() as Statement)).filter(isMessage)];
+	return withLines([...messages, ...replies.flatMap((s) => s.docs.map((d) => d.data() as Statement)).filter(isMessage)]);
 }
 
 /** Newest first. Without a group: in the groups I am in, the most active ones. */
@@ -125,10 +126,12 @@ export async function messagesFrom(
 		]),
 		'messages from',
 	);
-	const messages = [...after.docs, ...before.docs]
-		.map((d) => toStatement(d.data()))
-		.filter(isMessage)
-		.reverse();
+	const messages = await withLines(
+		[...after.docs, ...before.docs]
+			.map((d) => toStatement(d.data()))
+			.filter(isMessage)
+			.reverse(),
+	);
 
 	return { messages, myVotes: await votesOf(uid, messages) };
 }

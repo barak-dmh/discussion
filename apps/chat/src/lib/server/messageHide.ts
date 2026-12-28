@@ -9,7 +9,7 @@ import { Collections, NotificationTriggerType, SourceApp } from '@freedi/shared-
 import type { NotificationType, Statement } from '@freedi/shared-types';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HIDE_REASONS, goneText, hiddenNoticeId, mayHide, type HideReason } from '$lib/groups/hidden';
-import { fullText } from '$lib/groups/messageText';
+import { descriptionOf, fullText } from '$lib/groups/messageText';
 import { isGroup, isMessage } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
@@ -114,10 +114,12 @@ export async function hideMessage(
 		(tx, fresh, stored, earlier) => {
 			// Hidden already, and its writer took the mark off: what they put there since is dropped.
 			const before = earlier && !isExpired(earlier as HiddenRecord) ? (earlier as HiddenRecord) : null;
+			// The paragraphs and not `description`, which may be cut short.
+			const whole = stored.length ? { ...fresh, description: descriptionOf(stored.map(({ data }) => data.statement)) } : fresh;
 			const kept: Kept =
 				before?.kept ??
 				Object.fromEntries(
-					KEPT_FIELDS.filter((field) => fresh[field] !== undefined).map((field) => [field, fresh[field]]),
+					KEPT_FIELDS.filter((field) => whole[field] !== undefined).map((field) => [field, whole[field]]),
 				);
 			const paragraphs =
 				before?.paragraphs ?? stored.map(({ ref, data }) => ({ id: ref.id, text: data.statement }));

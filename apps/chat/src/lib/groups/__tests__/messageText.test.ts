@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descriptionOf, fullText, splitMessage } from '../messageText';
+import { descriptionOf, fullText, linesFrom, splitMessage } from '../messageText';
 
 const roundTrip = (text: string) => {
 	const { title, paragraphs } = splitMessage(text);
@@ -20,6 +20,14 @@ describe('a message of several lines', () => {
 
 	it('is joined as Freedi’s functions join it, so that they have nothing to correct', () => {
 		expect(descriptionOf(['Monday', 'at 10'])).toBe('Monday\n\nat 10');
+	});
+
+	it('takes its lines from the paragraphs when the description was cut short', () => {
+		const paragraph = (statement: string, order: number, more = {}) => ({ statement, order, parentId: 'm1', createdAt: 1, ...more });
+		const withLines = linesFrom([paragraph('at 10', 1), paragraph('Monday', 0), paragraph('', 2, { hide: true })]);
+		const message = { statementId: 'm1', statement: 'Meeting', description: 'Monday | a...' };
+		expect(fullText(withLines(message))).toBe('Meeting\nMonday\nat 10');
+		expect(withLines({ ...message, statementId: 'm2' }).description).toBe('Monday | a...');
 	});
 
 	it('reads an older message that was stored whole', () => {

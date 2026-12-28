@@ -17,7 +17,7 @@ import { belongsTo } from './groupWrites';
 import { readParagraphs } from './messageBody';
 import { rolesOf } from './groups';
 import { HIDDEN, QUOTE_LENGTH, changeInTransaction, setCopies } from './messageEdit';
-import { LOG, closeMessageReports } from './reports';
+import { LOG, closeMessageReports, forgetHidden, tellAdminsHidden } from './reports';
 import type { SessionUser } from './writeActions';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,6 +83,7 @@ const logEntry = (action: 'hide' | 'restore', user: SessionUser, groupId: string
 	reason,
 	messageId: message.statementId,
 	writerId: message.creatorId,
+	writerName: message.creator?.displayName ?? 'Anonymous',
 	groupId,
 	byUid: user.uid,
 	byName: user.displayName ?? 'Anonymous',
@@ -144,6 +145,7 @@ export async function hideMessage(
 	await setCopies(messageId, '', paragraphIds);
 	await closeMessageReports(messageId).catch(logError('reports not closed'));
 	await tellWriter(group, message, reason, now).catch(logError('writer not told'));
+	await tellAdminsHidden(user, group, message, reason, now).catch(logError('admins not told of a hidden message'));
 	await eraseExpired(now).catch(logError('old hidden messages not erased'));
 }
 
@@ -159,7 +161,7 @@ export async function viewHidden(user: SessionUser, groupId: string, messageId: 
 
 /** Brings a hidden message back as it was. Its reactions, votes and replies never left. */
 export async function restoreMessage(user: SessionUser, groupId: string, messageId: string): Promise<void> {
-	const { message } = await moderated(user, groupId, messageId);
+	const { group, message } = await moderated(user, groupId, messageId);
 	const statementRef = adminDb.collection(Collections.statements).doc(messageId);
 	const kept = await adminDb.runTransaction(async (tx) => {
 		const record = (await tx.get(hiddenRef(messageId))).data() as HiddenRecord | undefined;
@@ -194,6 +196,7 @@ export async function restoreMessage(user: SessionUser, groupId: string, message
 
 	await setCopies(messageId, kept.statement ?? '');
 	await noticeRef(message).delete().catch(logError('notice not removed'));
+	await forgetHidden(group, messageId).catch(logError('admins’ notices not removed'));
 }
 
 const isExpired = (record: HiddenRecord): boolean => record.expiresAt.toMillis() <= Date.now();

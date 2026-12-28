@@ -211,5 +211,10 @@
   "Close without action": "إغلاق دون إجراء",
   "The reports did not load. Try again.": "لم تُحمّل البلاغات. حاول مرة أخرى.",
   "A new report came in the meantime. Look again before closing.": "وصل بلاغ جديد في هذه الأثناء. راجعه قبل الإغلاق.",
-  "The report was saved": "حُفظ البلاغ"
+  "The report was saved": "حُفظ البلاغ",
+  "An admin hid a message": "أخفى أحد المشرفين رسالة",
+  "What admins did": "إجراءات المشرفين",
+  "{{admin}} hid a message by {{name}}": "رسالة {{name}} أُخفيت بواسطة {{admin}}",
+  "{{admin}} brought back a message by {{name}}": "رسالة {{name}} أُعيدت بواسطة {{admin}}",
+  "{{admin}} closed a report about {{name}}": "البلاغ عن {{name}} أُغلق بواسطة {{admin}}"
 }

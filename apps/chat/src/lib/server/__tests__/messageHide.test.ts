@@ -48,6 +48,8 @@ vi.mock('../firebaseAdmin', () => {
 									tests.every(([field, operator, value]) => {
 										const own = inner(db.get(path), field);
 
+										if (operator === 'in') return (value as unknown[]).includes(own);
+
 										return operator === '==' ? own === value : Number(own) <= Number(value);
 									}),
 								)
@@ -77,6 +79,7 @@ vi.mock('../groups', () => ({
 	rolesOf: async (uid: string, ids: string[]) =>
 		new Map(ids.flatMap((id) => (db.has(`roles/${uid}--${id}`) ? [[id, db.get(`roles/${uid}--${id}`)?.role]] : []))),
 }));
+vi.mock('../groupPush', () => ({ settingsOf: async () => new Map() }));
 vi.mock('../groupWrites', () => ({
 	MAX_MESSAGE_LENGTH: 4000,
 	belongsTo: async (groupId: string, message: Row) =>
@@ -190,6 +193,18 @@ describe('hiding a message', () => {
 		expect(message()).toMatchObject({ statement: '', hiddenAt: 1_000_000 });
 		expect(JSON.stringify([...db])).not.toContain('worse');
 		expect(await viewHidden(ADMIN, 'g1', 'm1')).toMatchObject({ text: TEXT });
+	});
+
+	it('tells the other admins of the group and the community, until it is back', async () => {
+		const admin = (uid: string, id: string) =>
+			db.set(`statementsSubscribe/${uid}--${id}`, { userId: uid, statementId: id, role: 'admin' });
+		for (const [uid, id] of [['boss', 'g1'], ['deputy', 'g1'], ['chief', 'c1']]) admin(uid, id);
+		await hide();
+		const told = () => [...db.keys()].filter((path) => path.endsWith('_hidByAdmin'));
+		expect(told()).toEqual(['inAppNotifications/deputy_m1_hidByAdmin', 'inAppNotifications/chief_m1_hidByAdmin']);
+		expect(db.get(told()[0])).toMatchObject({ userId: 'deputy', text: 'Offensive or threatening', targetPath: '/g/g1/info' });
+		await restoreMessage(ADMIN, 'g1', 'm1');
+		expect(told()).toEqual([]);
 	});
 
 	it('closes the reports about it, for every admin', async () => {

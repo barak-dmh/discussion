@@ -211,5 +211,10 @@
   "Close without action": "Cerrar sin medidas",
   "The reports did not load. Try again.": "Las denuncias no se cargaron. Inténtalo de nuevo.",
   "A new report came in the meantime. Look again before closing.": "Entretanto llegó una denuncia nueva. Revísala antes de cerrar.",
-  "The report was saved": "La denuncia se guardó"
+  "The report was saved": "La denuncia se guardó",
+  "An admin hid a message": "Un administrador ocultó un mensaje",
+  "What admins did": "Acciones de los administradores",
+  "{{admin}} hid a message by {{name}}": "{{admin}} ocultó un mensaje de {{name}}",
+  "{{admin}} brought back a message by {{name}}": "{{admin}} restauró un mensaje de {{name}}",
+  "{{admin}} closed a report about {{name}}": "{{admin}} cerró una denuncia sobre {{name}}"
 }

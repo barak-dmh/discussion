@@ -1,5 +1,6 @@
 <!-- What opens over a conversation for its reactions and votes: the bar, who reacted, and an error. -->
 <script lang="ts">
+	import { fullText } from '$lib/groups/messageText';
 	import type { Statement } from '@freedi/shared-types';
 	import type { MessageReactions } from '$lib/groups/messageReactions.svelte';
 	import type { MessageVotes } from '$lib/groups/messageVotes.svelte';
@@ -55,7 +56,7 @@
 					reactions.target = null;
 				}
 			: undefined}
-		text={message.statement}
+		text={fullText(message)}
 		branchHref={branchHrefOf?.(message)}
 		onedit={onEdit && message.creatorId === uid
 			? () => {

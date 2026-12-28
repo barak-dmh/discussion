@@ -5,6 +5,7 @@
  */
 import type { ActionResult } from '@sveltejs/kit';
 import type { Statement } from '@freedi/shared-types';
+import { fullText } from './messageText';
 
 interface Io {
 	setText: (text: string) => void;
@@ -33,7 +34,7 @@ export class OwnMessageActions {
 	startEdit = (message: Statement) => {
 		this.#io.clearReply();
 		this.editing = message;
-		this.#io.setText(message.statement);
+		this.#io.setText(fullText(message));
 		this.#io.focus();
 	};
 

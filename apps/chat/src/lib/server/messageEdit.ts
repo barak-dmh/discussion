@@ -14,6 +14,17 @@ import { MAX_MESSAGE_LENGTH } from "./groupWrites";
 import { checkMentions, mentionAudience, tellMentioned } from "./mentions";
 import { canPost, isGroup, isMessage } from "$lib/groups/model";
 import type { Mention } from "$lib/groups/mentions";
+import { isHidden } from "$lib/groups/hidden";
+import {
+  descriptionOf,
+  fullText,
+  splitMessage,
+} from "$lib/groups/messageText";
+import {
+  readParagraphs,
+  writeParagraphs,
+  type StoredParagraph,
+} from "./messageBody";
 import type { SessionUser } from "./writeActions";
 
 /** The group and the message, once this person is allowed to change that message. */
@@ -63,8 +74,10 @@ type Preview = NonNullable<Statement["lastSubStatements"]>;
  * root), refuses a message that was deleted meanwhile, then lets `change` say
  * what to write. Reading fresh here is what stops an edit that started before a
  * delete from writing the text back, and a preview rewrite from undoing a
- * message sent in between. A hidden message is refused too, by the server's own
- * record: its writer could take the mark off the message.
+ * message sent in between. A hidden message is refused too, by its mark and by
+ * the server's own record: the record is erased one day, and the writer could
+ * take the mark off. `hideAgain` lets a message through whose mark is off.
+ * `also` writes in the same transaction, given the paragraphs of the message.
  */
 export async function changeInTransaction(
   groupId: string,
@@ -74,16 +87,25 @@ export async function changeInTransaction(
     preview: (list: Preview) => Preview,
   ) => Record<string, unknown>,
   previewOf: (entry: Preview[number]) => Preview[number] | null,
-  also?: (tx: Transaction, message: Statement) => void,
-): Promise<void> {
+  also: (
+    tx: Transaction,
+    message: Statement,
+    paragraphs: StoredParagraph[],
+    hidden: unknown,
+  ) => void,
+  { hideAgain = false }: { hideAgain?: boolean } = {},
+): Promise<string[]> {
   const statements = adminDb.collection(Collections.statements);
-  await adminDb.runTransaction(async (tx) => {
+  return adminDb.runTransaction(async (tx) => {
     const messageRef = statements.doc(messageId);
     const message = (await tx.get(messageRef)).data() as Statement | undefined;
     if (!message) throw error(404, "Message not found");
     if (message.deletedAt) throw error(409, "This message was deleted");
-    const hidden = await tx.get(adminDb.collection(HIDDEN).doc(messageId));
-    if (hidden.data()) throw error(409, "This message was hidden by an admin");
+    const hidden = (
+      await tx.get(adminDb.collection(HIDDEN).doc(messageId))
+    ).data();
+    if (isHidden(message) || (hidden && !hideAgain))
+      throw error(409, "This message was hidden by an admin");
 
     // A branch reply is kept on its root message; a group message on the group.
     const holderIds = [...new Set([message.parentId, groupId])];
@@ -94,18 +116,22 @@ export async function changeInTransaction(
       })),
     );
 
+    const paragraphs = await readParagraphs(tx, messageId);
+
     const rewrite = (list: Preview): Preview =>
       list.flatMap((entry) =>
         entry.statementId === messageId ? (previewOf(entry) ?? []) : [entry],
       );
     tx.update(messageRef, change(message, rewrite));
-    also?.(tx, message);
+    also(tx, message, paragraphs, hidden);
     for (const { id, doc } of holders) {
       const list = doc?.lastSubStatements;
       if (list?.some((entry) => entry.statementId === messageId)) {
         tx.update(statements.doc(id), { lastSubStatements: rewrite(list) });
       }
     }
+
+    return paragraphs.map(({ ref }) => ref.id);
   });
 }
 
@@ -123,7 +149,9 @@ export async function editMessage(
 
   const { group, message } = await ownMessage(user, groupId, messageId);
   if (message.deletedAt) throw error(409, "This message was deleted");
-  if (body === message.statement) return;
+  if (body === fullText(message)) return;
+  const { title, paragraphs } = splitMessage(body);
+  const description = descriptionOf(paragraphs);
 
   const mentions = await checkMentions(
     body,
@@ -136,12 +164,18 @@ export async function editMessage(
     groupId,
     messageId,
     () => ({
-      statement: body,
+      statement: title,
+      description: description || FieldValue.delete(),
       editedAt: now,
       lastUpdate: now,
       mentions: mentions.length ? mentions : FieldValue.delete(),
     }),
-    (entry) => ({ ...entry, statement: body }),
+    ({ description: _, ...entry }) => ({
+      ...entry,
+      statement: title,
+      ...(description ? { description } : {}),
+    }),
+    (tx, fresh, stored) => writeParagraphs(tx, fresh, paragraphs, stored),
   );
 
   // Whoever was tagged before the edit was told then.
@@ -152,7 +186,7 @@ export async function editMessage(
     const branch =
       message.parentId === groupId ? null : await getStatement(message.parentId);
     await tellMentioned(
-      { ...message, statement: body },
+      { ...message, statement: title, description },
       group,
       await mentionAudience(added, user.uid, groupId),
       { branch, edited: true },
@@ -185,11 +219,12 @@ export async function deleteMessage(
 
   const now = Date.now();
   // Without its entry the chat list falls back to the group's description.
-  await changeInTransaction(
+  const paragraphIds = await changeInTransaction(
     groupId,
     messageId,
     () => ({
       statement: "",
+      description: FieldValue.delete(),
       deletedAt: now,
       lastUpdate: now,
       editedAt: FieldValue.delete(),
@@ -198,9 +233,12 @@ export async function deleteMessage(
       replyTo: FieldValue.delete(),
     }),
     () => null,
+    (tx, _, stored) => {
+      for (const { ref } of stored) tx.delete(ref);
+    },
   );
 
-  await setCopies(messageId, "");
+  await setCopies(messageId, "", paragraphIds);
 }
 
 /** As long as a quote may be (`sendGroupMessage`). */
@@ -209,20 +247,26 @@ export const QUOTE_LENGTH = 140;
 /**
  * Changes the copies of a message's text elsewhere: empty when the message is
  * gone, its words when it comes back. Then only the quotes get them: old notices
- * stay empty. The message itself has changed already, so a failure here is
- * logged and undoes nothing.
+ * stay empty. Freedi's functions may have made a notice of a paragraph too. The
+ * message itself has changed already, so a failure here is logged and undoes
+ * nothing.
  */
-export async function setCopies(messageId: string, text: string): Promise<void> {
+export async function setCopies(
+  messageId: string,
+  text: string,
+  paragraphIds: string[] = [],
+): Promise<void> {
   const statements = adminDb.collection(Collections.statements);
   try {
     const notices = adminDb.collection(Collections.inAppNotifications);
-    const [quotes, ownNotices, branchNotices] = await Promise.all([
+    const about = [messageId, ...paragraphIds];
+    const [quotes, branchNotices, ...ownNotices] = await Promise.all([
       statements.where("replyTo.statementId", "==", messageId).get(),
       ...(text
         ? []
         : [
-            notices.where("statementId", "==", messageId).get(),
             notices.where("parentId", "==", messageId).get(),
+            ...about.map((id) => notices.where("statementId", "==", id).get()),
           ]),
     ]);
     const wipes = [
@@ -230,10 +274,9 @@ export async function setCopies(messageId: string, text: string): Promise<void> 
         ref: d.ref,
         data: { "replyTo.statement": text.slice(0, QUOTE_LENGTH) },
       })),
-      ...(ownNotices?.docs ?? []).map((d) => ({
-        ref: d.ref,
-        data: { text: "" },
-      })),
+      ...ownNotices.flatMap((found) =>
+        found.docs.map((d) => ({ ref: d.ref, data: { text: "" } })),
+      ),
       ...(branchNotices?.docs ?? []).map((d) => ({
         ref: d.ref,
         data: { parentStatement: "" },

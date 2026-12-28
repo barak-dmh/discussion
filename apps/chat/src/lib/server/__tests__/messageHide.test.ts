@@ -17,17 +17,19 @@ vi.mock('../firebaseAdmin', () => {
 	};
 	const snap = (path: string) => ({ exists: db.has(path), data: () => db.get(path), ref: refOf(path) });
 	const refOf = (path: string) => ({
+		id: path.split('/')[1],
 		path,
 		get: async () => snap(path),
 		set: async (data: Row) => void db.set(path, data),
 		delete: async () => void db.delete(path),
 	});
 	type Ref = ReturnType<typeof refOf>;
+	type Test = [field: string, operator: string, value: unknown];
 	let made = 0;
 	const inner = (row: Row | undefined, field: string) =>
 		field.split('.').reduce<unknown>((value, key) => (value as Row | undefined)?.[key], row);
 	const writes = {
-		get: async (ref: Ref) => snap(ref.path),
+		get: async (ref: Ref | { get: () => unknown }) => ('path' in ref ? snap(ref.path) : ref.get()),
 		set: (ref: Ref, data: Row) => void db.set(ref.path, data),
 		update: (ref: Ref, data: Row) => write(ref.path, data),
 		delete: (ref: Ref) => void db.delete(ref.path),
@@ -37,21 +39,27 @@ vi.mock('../firebaseAdmin', () => {
 		adminDb: {
 			collection: (name: string) => ({
 				doc: (id = `new${++made}`) => refOf(`${name}/${id}`),
-				where: (field: string, operator: string, value: unknown) => {
-					const get = async () => {
-						const docs = [...db.keys()]
-							.filter((path) => path.startsWith(`${name}/`))
-							.filter((path) => {
-								const own = inner(db.get(path), field);
+				where: (...first: Test) => {
+					const query = (tests: Test[]) => {
+						const get = async () => {
+							const docs = [...db.keys()]
+								.filter((path) => path.startsWith(`${name}/`))
+								.filter((path) =>
+									tests.every(([field, operator, value]) => {
+										const own = inner(db.get(path), field);
 
-								return operator === '==' ? own === value : Number(own) <= Number(value);
-							})
-							.map(snap);
+										return operator === '==' ? own === value : Number(own) <= Number(value);
+									}),
+								)
+								.map(snap);
 
-						return { docs, empty: docs.length === 0 };
+							return { docs, empty: docs.length === 0 };
+						};
+
+						return { get, limit: () => ({ get }), where: (...test: Test) => query([...tests, test]) };
 					};
 
-					return { get, limit: () => ({ get }) };
+					return query([first]);
 				},
 			}),
 			batch: () => ({ ...writes, commit: async () => {} }),
@@ -79,7 +87,8 @@ import { hideMessage, restoreMessage, viewHidden } from '../messageHide';
 
 const ADMIN = { uid: 'boss', displayName: 'Boss' } as never;
 const DAY = 24 * 60 * 60 * 1000;
-const TEXT = 'nasty words\nsecond line';
+const TITLE = 'nasty words';
+const TEXT = `${TITLE}\nsecond line`;
 const message = () => db.get('statements/m1') as Row;
 const everything = () => JSON.stringify([...db].filter(([path]) => !path.startsWith('chatHidden/')));
 const hide = () => hideMessage(ADMIN, 'g1', 'm1', 'offensive');
@@ -94,20 +103,22 @@ describe('hiding a message', () => {
 			parentId: 'c1',
 			statementType: 'group',
 			statement: 'Coffee',
-			lastSubStatements: [{ statementId: 'm1', statement: TEXT }],
+			lastSubStatements: [{ statementId: 'm1', statement: TITLE, description: 'second line' }],
 		});
 		db.set('statements/m1', {
 			statementId: 'm1',
 			parentId: 'g1',
 			creatorId: 'writer',
 			statementType: 'statement',
-			statement: TEXT,
+			statement: TITLE,
 			description: 'second line',
 			mentions,
 			reactions: { dana: '👍' },
 			evaluation: { numberOfProEvaluators: 2 },
 		});
-		db.set('statements/q1', { statementId: 'q1', parentId: 'g1', replyTo: { statementId: 'm1', statement: TEXT } });
+		db.set('statements/p1', { statementId: 'p1', parentId: 'm1', statementType: 'paragraph', statement: 'second line', hide: false });
+		db.set('inAppNotifications/dana_p1', { statementId: 'p1', text: 'second line' });
+		db.set('statements/q1', { statementId: 'q1', parentId: 'g1', replyTo: { statementId: 'm1', statement: TITLE } });
 		db.set('inAppNotifications/dana_m1', { statementId: 'm1', text: TEXT });
 		db.set('roles/boss--g1', { role: 'admin' });
 		db.set('roles/writer--g1', { role: 'member' });
@@ -132,7 +143,8 @@ describe('hiding a message', () => {
 		await hide();
 		await restoreMessage(ADMIN, 'g1', 'm1');
 		expect(message()).toEqual({ ...before, lastUpdate: 1_000_000 });
-		expect(db.get('statements/q1')).toMatchObject({ replyTo: { statement: TEXT } });
+		expect(db.get('statements/q1')).toMatchObject({ replyTo: { statement: TITLE } });
+		expect(db.get('statements/p1')).toMatchObject({ statement: 'second line', hide: false });
 		expect(db.has('chatHidden/m1')).toBe(false);
 		expect(db.has('inAppNotifications/writer_m1_hidden')).toBe(false);
 	});
@@ -162,7 +174,16 @@ describe('hiding a message', () => {
 		await hide();
 		db.set('statements/m1', { ...message(), statement: 'worse', hiddenAt: undefined });
 		await restoreMessage(ADMIN, 'g1', 'm1');
-		expect(message().statement).toBe(TEXT);
+		expect(message().statement).toBe(TITLE);
+	});
+
+	it('hides it again when its writer took the mark off, and keeps the first text', async () => {
+		await hide();
+		db.set('statements/m1', { ...message(), statement: 'worse', hiddenAt: undefined });
+		await hide();
+		expect(message()).toMatchObject({ statement: '', hiddenAt: 1_000_000 });
+		expect(JSON.stringify([...db])).not.toContain('worse');
+		expect(await viewHidden(ADMIN, 'g1', 'm1')).toMatchObject({ text: TEXT });
 	});
 
 	it('refuses a member, the writer, and an admin for another admin’s message', async () => {
@@ -171,7 +192,7 @@ describe('hiding a message', () => {
 		await expect(hideMessage(as('dana'), 'g1', 'm1', 'spam')).rejects.toMatchObject({ status: 403 });
 		db.set('roles/writer--c1', { role: 'admin' });
 		await expect(hide()).rejects.toMatchObject({ status: 403 });
-		expect(message().statement).toBe(TEXT);
+		expect(message().statement).toBe(TITLE);
 	});
 
 	it('lets nobody else read or restore it', async () => {
@@ -196,7 +217,7 @@ describe('hiding a message', () => {
 		await hide();
 		vi.setSystemTime(1_000_000 + 30 * DAY);
 		await expect(restoreMessage(ADMIN, 'g1', 'm1')).rejects.toMatchObject({ status: 404 });
-		db.set('statements/m2', { ...message(), statementId: 'm2', statement: 'other' });
+		db.set('statements/m2', { ...message(), statementId: 'm2', statement: 'other', hiddenAt: undefined });
 		await hideMessage(ADMIN, 'g1', 'm2', 'spam');
 		expect(db.has('chatHidden/m1')).toBe(false);
 		expect(db.has('chatHidden/m2')).toBe(true);

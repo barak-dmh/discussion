@@ -1,6 +1,7 @@
 import { getRandomUID } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
 import type { Mention } from './mentions';
+import { descriptionOf, splitMessage } from './messageText';
 
 const ID_LENGTH = 20;
 const MESSAGE_ID = new RegExp(`^[A-Za-z0-9-]{${ID_LENGTH}}$`);
@@ -22,11 +23,14 @@ export function pendingMessage(
 	mentions: Mention[],
 ): Statement {
 	const now = Date.now();
+	const { title, paragraphs } = splitMessage(body);
 
 	return {
 		...like,
 		statementId: getRandomUID(ID_LENGTH),
-		statement: body,
+		statement: title,
+		// Never that of `like`.
+		description: descriptionOf(paragraphs) || undefined,
 		creatorId: uid,
 		reactions: undefined,
 		mentions,

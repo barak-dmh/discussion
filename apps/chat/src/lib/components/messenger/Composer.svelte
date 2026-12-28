@@ -5,6 +5,8 @@
 	import { t } from '$lib/i18n';
 	import { dirFor } from '$lib/chat/direction';
 	import { fitHeight } from '$lib/chat/fitHeight';
+	import { isHttpUrl } from '$lib/chat/links';
+	import { linkLine } from '$lib/chat/attachments';
 	import { senderColour } from '$lib/groups/conversation';
 	import { SCREEN } from '$lib/screens';
 	import { matchPeople, mentionQuery } from '$lib/groups/mentions';
@@ -33,6 +35,56 @@
 	} = $props();
 
 	let emojiOpen = $state(false);
+
+	// The 📎 window: an address, and optionally what it is.
+	let linkOpen = $state(false);
+	let linkAddress = $state('');
+	let linkTitle = $state('');
+	let linkWrong = $state(false);
+	let linkInput = $state<HTMLInputElement>();
+
+	async function openLink() {
+		linkOpen = !linkOpen;
+		linkWrong = false;
+		if (!linkOpen) return;
+		emojiOpen = false;
+		await tick();
+		linkInput?.focus();
+	}
+
+	function closeLink() {
+		linkOpen = false;
+		linkAddress = '';
+		linkTitle = '';
+		linkWrong = false;
+		inputEl?.focus();
+	}
+
+	/** Puts the link at the end of the message, on a line of its own. */
+	function addLink() {
+		const typed = linkAddress.trim();
+		const address = /^www\./i.test(typed) ? `https://${typed}` : typed;
+		if (!isHttpUrl(address)) {
+			linkWrong = true;
+			linkInput?.focus();
+
+			return;
+		}
+		const line = linkLine(address, linkTitle);
+		onTyped(text.trim() ? `${text.trimEnd()}\n${line}` : line);
+		closeLink();
+	}
+
+	/** Enter in the window adds the link; it must not send the message. */
+	function onLinkKey(e: KeyboardEvent) {
+		if (e.key === 'Enter' && !e.isComposing) {
+			e.preventDefault();
+			addLink();
+		} else if (e.key === 'Escape') {
+			e.preventDefault();
+			closeLink();
+		}
+	}
 
 	let caret = $state(0);
 	/** Where the @ stands whose list I closed with Esc. */
@@ -196,6 +248,39 @@
 			<input type="hidden" name="replyTo" value={replyTo.statementId} />
 		{/if}
 		<input type="hidden" name="mentions" value={JSON.stringify(mentions)} />
+		{#if linkOpen}
+			<!-- No `name` on these fields: they belong to the window, not to the message. -->
+			<div class="composer__link" id="add-link" role="group" aria-label={$t('Add a link')}>
+				<input
+					bind:this={linkInput}
+					bind:value={linkAddress}
+					type="url"
+					inputmode="url"
+					dir="ltr"
+					placeholder={$t('Paste a link to a file, picture or page')}
+					aria-label={$t('Link')}
+					aria-invalid={linkWrong}
+					onkeydown={onLinkKey}
+					oninput={() => (linkWrong = false)}
+				/>
+				<input
+					bind:value={linkTitle}
+					type="text"
+					dir="auto"
+					maxlength="120"
+					placeholder={$t('What is it? (optional)')}
+					aria-label={$t('What is it? (optional)')}
+					onkeydown={onLinkKey}
+				/>
+				{#if linkWrong}
+					<span class="composer__link-wrong" role="alert">{$t('This is not a web address. It should start with https://')}</span>
+				{/if}
+				<span class="composer__link-actions">
+					<button type="button" class="composer__link-cancel" onclick={closeLink}>{$t('Cancel')}</button>
+					<button type="button" class="composer__link-add" onclick={addLink}>{$t('Add')}</button>
+				</span>
+			</div>
+		{/if}
 		<div class="composer__row">
 		<button
 			type="button"
@@ -207,6 +292,18 @@
 			onclick={() => (emojiOpen = !emojiOpen)}
 		>
 			<Icon name="smile" size={24} />
+		</button>
+		<button
+			type="button"
+			class="composer__emoji-toggle composer__attach"
+			class:composer__emoji-toggle--on={linkOpen}
+			aria-label={$t('Add a link')}
+			title={$t('Add a link')}
+			aria-expanded={linkOpen}
+			aria-controls="add-link"
+			onclick={openLink}
+		>
+			<Icon name="paperclip" size={22} />
 		</button>
 		<textarea
 			bind:this={inputEl}
@@ -318,6 +415,64 @@
 			outline: 2px solid var(--chat-unread);
 			outline-offset: -4px;
 		}
+	}
+	.composer__attach {
+		width: 36px;
+		margin-inline-start: -8px;
+	}
+	.composer__link {
+		display: grid;
+		gap: 6px;
+		margin: 6px 6px 0;
+		padding: 8px;
+		border-radius: 16px;
+		background: color-mix(in srgb, var(--text-body) 6%, transparent);
+
+		input {
+			width: 100%;
+			padding: 8px 12px;
+			border: 1px solid var(--border);
+			border-radius: 10px;
+			background: var(--chat-bar);
+			color: var(--text-body);
+			font: inherit;
+			font-size: 0.95rem;
+
+			&[aria-invalid='true'] {
+				border-color: var(--critique);
+			}
+			&:focus-visible {
+				outline: 2px solid var(--chat-unread);
+				outline-offset: -1px;
+			}
+		}
+	}
+	.composer__link-wrong {
+		font-size: 0.8rem;
+		color: var(--critique);
+	}
+	.composer__link-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 6px;
+
+		button {
+			padding: 6px 14px;
+			border: none;
+			border-radius: var(--radius-pill);
+			font: inherit;
+			font-size: 0.9rem;
+			font-weight: 600;
+			cursor: pointer;
+		}
+	}
+	.composer__link-cancel {
+		background: none;
+		color: var(--text-muted);
+	}
+	.composer__link-add {
+		background: var(--chat-unread);
+		color: var(--text-inverse);
 	}
 	.composer__reply {
 		display: flex;

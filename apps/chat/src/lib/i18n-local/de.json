@@ -177,5 +177,12 @@
   "Send it to someone": "Jemandem schicken",
   "Scan with a phone to open this page there.": "Scanne den Code mit einem Handy, um diese Seite dort zu öffnen.",
   "QR code of this page": "QR-Code dieser Seite",
-  "Download": "Herunterladen"
+  "Download": "Herunterladen",
+  "Add a link": "Link hinzufügen",
+  "Link": "Link",
+  "Paste a link to a file, picture or page": "Link zu einer Datei, einem Bild oder einer Seite einfügen",
+  "What is it? (optional)": "Was ist das? (optional)",
+  "This is not a web address. It should start with https://": "Das ist keine Webadresse. Sie sollte mit https:// beginnen",
+  "Add": "Hinzufügen",
+  "Open picture": "Bild öffnen"
 }

@@ -177,5 +177,12 @@
   "Send it to someone": "برای کسی بفرستید",
   "Scan with a phone to open this page there.": "با تلفن اسکن کنید تا این صفحه در آن باز شود.",
   "QR code of this page": "کد QR این صفحه",
-  "Download": "بارگیری"
+  "Download": "بارگیری",
+  "Add a link": "افزودن پیوند",
+  "Link": "پیوند",
+  "Paste a link to a file, picture or page": "پیوند یک فایل، تصویر یا صفحه را بچسبانید",
+  "What is it? (optional)": "این چیست؟ (اختیاری)",
+  "This is not a web address. It should start with https://": "این نشانی وب نیست. باید با ⁦https://⁩ شروع شود",
+  "Add": "افزودن",
+  "Open picture": "باز کردن تصویر"
 }

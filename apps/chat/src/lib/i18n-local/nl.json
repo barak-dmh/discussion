@@ -177,5 +177,12 @@
   "Send it to someone": "Naar iemand sturen",
   "Scan with a phone to open this page there.": "Scan met een telefoon om deze pagina daar te openen.",
   "QR code of this page": "QR-code van deze pagina",
-  "Download": "Downloaden"
+  "Download": "Downloaden",
+  "Add a link": "Link toevoegen",
+  "Link": "Link",
+  "Paste a link to a file, picture or page": "Plak een link naar een bestand, afbeelding of pagina",
+  "What is it? (optional)": "Wat is het? (optioneel)",
+  "This is not a web address. It should start with https://": "Dit is geen webadres. Het moet beginnen met https://",
+  "Add": "Toevoegen",
+  "Open picture": "Afbeelding openen"
 }

@@ -65,7 +65,7 @@
 	);
 	const polarity = $derived(s.dialecticType ?? DialogicType.standard);
 	const evalStats = $derived(evalStatsOf(s));
-	const textSegments = $derived(parseMessageSegments(s.statement));
+	const textSegments = $derived(parseMessageSegments(node.text));
 
 	const sorted = $derived(sortChildren(node.children, sortMode));
 	const hasChildren = $derived(node.children.length > 0 && !isQuestion);
@@ -486,6 +486,8 @@
 			font-size: 0.9375rem;
 			line-height: 1.33;
 			word-break: break-word;
+			// Each line that was written is a line on the screen.
+			white-space: pre-line;
 			color: var(--text-body);
 		}
 

@@ -12,16 +12,18 @@ export interface QaPageInput {
 	options: Statement[];
 	commentCount: number;
 	url: string;
+	/** All the lines of a statement. */
+	textOf: (statement: Statement) => string;
 }
 
 interface JsonLd {
 	[key: string]: unknown;
 }
 
-function answerNode(option: Statement): JsonLd {
+function answerNode(option: Statement, text: string): JsonLd {
 	const node: JsonLd = {
 		'@type': 'Answer',
-		text: option.statement,
+		text,
 		url: `#${option.statementId}`,
 		author: {
 			'@type': 'Person',
@@ -36,11 +38,11 @@ function answerNode(option: Statement): JsonLd {
 	return node;
 }
 
-export function buildQaPage({ question, options, commentCount, url }: QaPageInput): JsonLd {
+export function buildQaPage({ question, options, commentCount, url, textOf }: QaPageInput): JsonLd {
 	const accepted = [...options].sort(
 		(a, b) => (b.corroborationScore ?? 0) - (a.corroborationScore ?? 0),
 	);
-	const suggested = accepted.slice(1).map(answerNode);
+	const suggested = accepted.slice(1).map((option) => answerNode(option, textOf(option)));
 
 	return {
 		'@context': 'https://schema.org',
@@ -48,7 +50,7 @@ export function buildQaPage({ question, options, commentCount, url }: QaPageInpu
 		mainEntity: {
 			'@type': 'Question',
 			name: question.statement,
-			text: question.statement,
+			text: textOf(question),
 			answerCount: options.length,
 			commentCount,
 			url,
@@ -57,7 +59,7 @@ export function buildQaPage({ question, options, commentCount, url }: QaPageInpu
 				name: question.creator?.displayName ?? 'Anonymous',
 			},
 			...(accepted.length
-				? { acceptedAnswer: answerNode(accepted[0]) }
+				? { acceptedAnswer: answerNode(accepted[0], textOf(accepted[0])) }
 				: {}),
 			...(suggested.length ? { suggestedAnswer: suggested } : {}),
 		},

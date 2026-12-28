@@ -5,20 +5,52 @@
  * aggregates straight off the denormalized fields — the heavy `corroboration.ts`
  * pass runs server-side, never here.
  */
+import { StatementType } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
+import { fullText } from '$lib/groups/messageText';
 
 export interface TreeNode {
 	statement: Statement;
+	/** All its lines: `statement` alone is only the first, once Freedi's functions have split it. */
+	text: string;
 	children: TreeNode[];
 	depth: number;
 }
 
 /**
+ * All that was written, by statement. Freedi's functions keep the first line in
+ * the statement and move each later line to a paragraph under it, which is a part
+ * of the text and not a reply. The text is sent to them whole, because they also
+ * rate a piece of evidence by it.
+ */
+export function textReader(statements: Statement[]): (statement: Statement) => string {
+	const byParent = new Map<string, Statement[]>();
+	for (const s of statements) {
+		if (s.statementType !== StatementType.paragraph || s.hide) continue;
+		byParent.set(s.parentId, [...(byParent.get(s.parentId) ?? []), s]);
+	}
+	const place = (s: Statement) => s.order ?? s.createdAt ?? 0;
+
+	return (statement) => {
+		// Not split yet.
+		if (statement.statement.includes('\n')) return statement.statement;
+		const paragraphs = byParent.get(statement.statementId);
+		// A question under another one is loaded without its paragraphs.
+		if (!paragraphs) return fullText(statement);
+
+		return [statement, ...paragraphs.sort((a, b) => place(a) - place(b))].map((s) => s.statement).join('\n');
+	};
+}
+
+/**
  * Build a forest rooted at the direct children of `rootId`. Snapshot nodes and
- * their subtrees are excluded.
+ * their subtrees are excluded, and paragraphs are part of their parent's text.
  */
 export function buildTree(statements: Statement[], rootId: string): TreeNode[] {
-	const live = statements.filter((s) => !s.dialecticSnapshot);
+	const live = statements.filter(
+		(s) => !s.dialecticSnapshot && s.statementType !== StatementType.paragraph,
+	);
+	const textOf = textReader(statements);
 
 	const byParent = new Map<string, Statement[]>();
 	for (const s of live) {
@@ -32,6 +64,7 @@ export function buildTree(statements: Statement[], rootId: string): TreeNode[] {
 
 		return kids.map((statement) => ({
 			statement,
+			text: textOf(statement),
 			depth,
 			children: build(statement.statementId, depth + 1),
 		}));

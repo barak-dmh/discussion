@@ -7,6 +7,7 @@ import { error } from '@sveltejs/kit';
 import { Collections, Role, StatementType } from '@freedi/shared-types';
 import type { Statement, StatementSubscription } from '@freedi/shared-types';
 import type { UnreadGroup } from '$lib/badge';
+import { withLines } from './messageBody';
 import { adminDb } from './firebaseAdmin';
 import { getStatement, toStatement, withTimeout } from './conversation';
 import { votesOf } from './messageVotes';
@@ -349,10 +350,12 @@ async function messagesUnder(parentId: string): Promise<Statement[]> {
 		'messages',
 	);
 
-	return snap.docs
-		.map((d) => toStatement(d.data()))
-		.filter(isMessage)
-		.reverse();
+	return withLines(
+		snap.docs
+			.map((d) => toStatement(d.data()))
+			.filter(isMessage)
+			.reverse(),
+	);
 }
 
 /** Screen 4 — one group and its latest messages, oldest first. */
@@ -393,8 +396,9 @@ export interface BranchLoad {
 
 /** One message of a group with its replies, oldest first. Only for who may read the group. */
 export async function loadBranch(messageId: string, uid: string): Promise<BranchLoad> {
-	const root = await getStatement(messageId);
-	if (!root || !isMessage(root)) throw error(404, 'Message not found');
+	const found = await getStatement(messageId);
+	if (!found || !isMessage(found)) throw error(404, 'Message not found');
+	const [root] = await withLines([found]);
 	const { group, role, communityRole, canRead: readable, canPost, canReact, isAnnouncements } = await openGroup(root.parentId, uid);
 	if (!readable) throw error(403, 'Not allowed');
 	const [replies, { active }] = await Promise.all([messagesUnder(messageId), membersOf(group.statementId)]);

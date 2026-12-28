@@ -220,7 +220,7 @@ Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (i
 Stored as in every Freedi product: a title, and paragraphs under it.
 
 - **The first line** is the message's `statement`. **Each later line** is a statement of type `paragraph` under the message, with an `order`. `description` holds the later lines joined by an empty line, exactly as Freedi's `fn_syncParagraphChildrenToDescription` joins them.
-- **The chat shows** `statement` and `description` together (`groups/messageText.ts`), so there is no query for each message. Messages that Freedi's functions had already split show all their lines again.
+- **The chat shows** `statement` and the paragraphs. `description` is only a preview: Freedi's `updateParentWithLatestChildren` cuts it short when a paragraph or a reply is edited or deleted. So the server loads the paragraphs of messages that have a `description`, and an open conversation listens to them (`linesFrom` in `groups/messageText.ts`). Messages that Freedi's functions had already split show all their lines again.
 - **The chat writes all three at once** (`server/messageBody.ts`), so Freedi's `splitStatementIntoParagraphs` has nothing left to split.
 - **Editing** uses the paragraphs again that are there, and adds or removes only the difference. **Deleting** removes them. **Search** finds words in every line.
 - **The chat list, quotes and Freedi's phone notifications** show the first line only.

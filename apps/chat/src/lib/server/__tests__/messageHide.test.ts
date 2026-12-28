@@ -165,6 +165,12 @@ describe('hiding a message', () => {
 		expect(everything()).not.toContain('nasty');
 	});
 
+	it('keeps all the lines when the description was cut short', async () => {
+		db.set('statements/m1', { ...message(), description: 'sec...' });
+		await hide();
+		expect(await viewHidden(ADMIN, 'g1', 'm1')).toMatchObject({ text: TEXT });
+	});
+
 	it('shows an admin what it said', async () => {
 		await hide();
 		expect(await viewHidden(ADMIN, 'g1', 'm1')).toEqual({ text: TEXT, reason: 'offensive', byName: 'Boss', hiddenAt: 1_000_000 });

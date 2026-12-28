@@ -22,6 +22,7 @@ import {
 } from "$lib/groups/messageText";
 import {
   readParagraphs,
+  withLines,
   writeParagraphs,
   type StoredParagraph,
 } from "./messageBody";
@@ -149,7 +150,7 @@ export async function editMessage(
 
   const { group, message } = await ownMessage(user, groupId, messageId);
   if (message.deletedAt) throw error(409, "This message was deleted");
-  if (body === fullText(message)) return;
+  if (body === fullText((await withLines([message]))[0])) return;
   const { title, paragraphs } = splitMessage(body);
   const description = descriptionOf(paragraphs);
 

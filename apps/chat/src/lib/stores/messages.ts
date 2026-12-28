@@ -7,7 +7,7 @@
  */
 import { StatementType } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
-import { fullText } from '$lib/groups/messageText';
+import { fullText, linesFrom } from '$lib/groups/messageText';
 
 export interface TreeNode {
 	statement: Statement;
@@ -24,22 +24,9 @@ export interface TreeNode {
  * rate a piece of evidence by it.
  */
 export function textReader(statements: Statement[]): (statement: Statement) => string {
-	const byParent = new Map<string, Statement[]>();
-	for (const s of statements) {
-		if (s.statementType !== StatementType.paragraph || s.hide) continue;
-		byParent.set(s.parentId, [...(byParent.get(s.parentId) ?? []), s]);
-	}
-	const place = (s: Statement) => s.order ?? s.createdAt ?? 0;
+	const withLines = linesFrom(statements.filter((s) => s.statementType === StatementType.paragraph));
 
-	return (statement) => {
-		// Not split yet.
-		if (statement.statement.includes('\n')) return statement.statement;
-		const paragraphs = byParent.get(statement.statementId);
-		// A question under another one is loaded without its paragraphs.
-		if (!paragraphs) return fullText(statement);
-
-		return [statement, ...paragraphs.sort((a, b) => place(a) - place(b))].map((s) => s.statement).join('\n');
-	};
+	return (statement) => fullText(withLines(statement));
 }
 
 /**

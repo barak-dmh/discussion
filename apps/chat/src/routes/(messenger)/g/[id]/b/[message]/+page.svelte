@@ -16,6 +16,7 @@
 	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
 	import { parseMentions } from '$lib/groups/mentions';
 	import { pendingMessage } from '$lib/groups/pending';
+	import { linesFrom } from '$lib/groups/messageText';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
@@ -32,6 +33,8 @@
 
 	let live = $state<Statement[] | null>(null);
 	let liveRoot = $state<Statement | null>(null);
+	/** Puts the later lines in the message on top, which arrives without them. */
+	let withLines = $state.raw(linesFrom([]));
 	let pending = $state<Statement[]>([]);
 	let replyTo = $state<Statement | null>(null);
 	let text = $state('');
@@ -47,7 +50,7 @@
 	const groupId = $derived(data.group.statementId);
 	const rootId = $derived(data.root.statementId);
 	const accessScope = $derived(data.group.accessScope);
-	const root = $derived(liveRoot ?? data.root);
+	const root = $derived(liveRoot ? withLines(liveRoot) : data.root);
 	const rootGone = $derived(goneText(root));
 	const replies = $derived.by(() => {
 		const confirmed = live ?? data.replies;
@@ -101,6 +104,7 @@
 		const id = rootId;
 		live = null;
 		liveRoot = null;
+		withLines = linesFrom([]);
 		pending = [];
 		replyTo = null;
 		own.reset();
@@ -109,8 +113,9 @@
 		votes.reset();
 		following = true;
 		scrollToEnd();
-		const stopReplies = subscribeToGroupMessages({ statementId: id, accessScope }, (next) => {
+		const stopReplies = subscribeToGroupMessages({ statementId: id, accessScope }, (next, lines) => {
 			live = next;
+			withLines = lines;
 			updateScreen(`b/${id}`, (branch) => ({ ...branch, replies: next }));
 			reactions.forgetConfirmed(liveRoot ? [liveRoot, ...next] : next);
 			votes.forgetCounted(next);

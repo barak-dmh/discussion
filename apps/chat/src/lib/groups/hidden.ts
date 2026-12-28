@@ -5,6 +5,7 @@
  */
 import type { NotificationType, Role, Statement } from '@freedi/shared-types';
 import { canManage, isAdminRole } from './model';
+import { REPORT_SUFFIX } from './reports';
 
 /** The field is this app's own, not in Freedi's types. */
 type Hideable = Pick<Statement, 'deletedAt'> & { hiddenAt?: number };
@@ -56,17 +57,20 @@ export function hiddenNoticeId(writerId: string, messageId: string): string {
 	return `${writerId}_${messageId}${NOTICE_SUFFIX}`;
 }
 
+/** What a notice of the moderation tools is about, by the end of its id (translation keys). */
+const ABOUT: Record<string, string> = {
+	[NOTICE_SUFFIX]: 'An admin hid your message',
+	[REPORT_SUFFIX.message]: 'A message was reported',
+	[REPORT_SUFFIX.member]: 'A member was reported',
+};
+
 /**
- * A notice as I read it. The one about a hidden message is stored without words
- * for who did it, and its reason is a translation key; any other stays as it is.
+ * A notice as I read it. One about a hidden message or a report is stored without
+ * words for who did it, and its reason is a translation key; any other stays as it is.
  */
 export function noticeInWords(notice: NotificationType, t: (key: string) => string): NotificationType {
-	if (!notice.notificationId.endsWith(NOTICE_SUFFIX)) return notice;
+	const suffix = Object.keys(ABOUT).find((end) => notice.notificationId.endsWith(end));
+	if (!suffix) return notice;
 
-	return {
-		...notice,
-		creatorName: '',
-		parentStatement: t('An admin hid your message'),
-		text: t(notice.text),
-	};
+	return { ...notice, creatorName: '', parentStatement: t(ABOUT[suffix]), text: t(notice.text) };
 }

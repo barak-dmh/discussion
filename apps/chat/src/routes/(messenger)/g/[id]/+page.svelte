@@ -32,6 +32,8 @@
 	import { branchPath } from '$lib/groups/model';
 	import { goneText, mayHide } from '$lib/groups/hidden';
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
+	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
+	import type { ReportTarget } from '$lib/groups/reports';
 	import { parseMentions, type Mention } from '$lib/groups/mentions';
 	import { pendingMessage } from '$lib/groups/pending';
 
@@ -121,6 +123,11 @@
 		message.creatorId !== data.uid &&
 		!pendingIds.has(message.statementId) &&
 		mayHide({ group: data.role, community: data.communityRole }, { group: roleOf.get(message.creatorId), community: null });
+	/** Who may hide it has no need to report it. */
+	const mayReport = (message: Statement) =>
+		data.canReact && message.creatorId !== data.uid && !pendingIds.has(message.statementId) && !mayModerate(message);
+	let reporting = $state<ReportTarget | null>(null);
+	const askReport = (message: Statement) => (reporting = { kind: 'message', id: message.statementId });
 	const names = $derived(
 		new Map([
 			...messages.map((m) => [m.creatorId, m.creator?.displayName ?? ''] as const),
@@ -253,6 +260,7 @@
 		replyTo = null;
 		own.reset();
 		moderating = null;
+		reporting = null;
 		reactions.reset();
 		votes.reset();
 		scrollToStart();
@@ -449,6 +457,7 @@
 							onEdit={mine && !pendingIds.has(row.message.statementId) ? own.startEdit : undefined}
 							onDelete={mine && !pendingIds.has(row.message.statementId) ? own.askDelete : undefined}
 							onModerate={mayModerate(row.message) ? (message) => (moderating = message) : undefined}
+							onReport={mayReport(row.message) ? askReport : undefined}
 							onQuoteClick={jumpTo}
 							branchHref={data.canPost && !pendingIds.has(row.message.statementId)
 								? branchPath(groupId, row.message.statementId)
@@ -483,6 +492,7 @@
 
 <DeleteMessage bind:message={own.deleting} />
 <ModerateMessage bind:message={moderating} {groupId} />
+<ReportDialog bind:target={reporting} />
 
 <ReactionLayer
 	{reactions}
@@ -495,6 +505,8 @@
 	onDelete={data.canPost ? own.askDelete : undefined}
 	onHide={(message) => (moderating = message)}
 	mayHide={mayModerate}
+	onReport={askReport}
+	{mayReport}
 	branchHrefOf={(message) => (data.canPost ? branchPath(groupId, message.statementId) : undefined)}
 />
 

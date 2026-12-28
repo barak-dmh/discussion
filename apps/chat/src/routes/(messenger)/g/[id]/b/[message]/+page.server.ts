@@ -6,11 +6,13 @@ import { parseMentions } from '$lib/groups/mentions';
 import { parseNewId } from '$lib/groups/pending';
 import { messageOf, statusOf } from '$lib/server/groupForms';
 import { hideActions } from '$lib/server/hideActions';
+import { reportActions } from '$lib/server/reportActions';
 import { deleteMessage, editMessage } from '$lib/server/messageEdit';
 import { requireUser } from '$lib/server/requireUser';
 
 export const actions: Actions = {
 	...hideActions,
+	...reportActions,
 	send: async ({ request, locals, params, url }) => {
 		const user = requireUser(locals.user, url);
 		const form = await request.formData();

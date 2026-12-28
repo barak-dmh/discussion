@@ -26,6 +26,7 @@
 		onEdit,
 		onDelete,
 		onModerate,
+		onReport,
 		onQuoteClick,
 		branchHref,
 	}: {
@@ -48,6 +49,8 @@
 		onDelete?: (message: Statement) => void;
 		/** Asks to hide this message, or to bring it back. Missing when I may not. */
 		onModerate?: (message: Statement) => void;
+		/** Asks to report this message to the admins. Missing when I may not. */
+		onReport?: (message: Statement) => void;
 		onQuoteClick?: (statementId: string) => void;
 		/** Opens the replies to this message. Missing when I may not reply there. */
 		branchHref?: string;
@@ -224,6 +227,11 @@
 	{#if !gone && onModerate}
 		<button type="button" class="msg__reply" onclick={() => onModerate(message)} aria-label={$t('Hide')} title={$t('Hide')}>
 			<Icon name="eyeOff" size={18} />
+		</button>
+	{/if}
+	{#if !gone && onReport}
+		<button type="button" class="msg__reply" onclick={() => onReport(message)} aria-label={$t('Report')} title={$t('Report')}>
+			<Icon name="flag" size={18} />
 		</button>
 	{/if}
 	{#if !gone && branchHref}

@@ -21,6 +21,8 @@
 		onDelete,
 		onHide,
 		mayHide,
+		onReport,
+		mayReport,
 	}: {
 		reactions: MessageReactions;
 		votes: MessageVotes;
@@ -37,6 +39,9 @@
 		/** Asks to hide a message of somebody else. */
 		onHide?: (message: Statement) => void;
 		mayHide?: (message: Statement) => boolean;
+		/** Asks to report a message of somebody else. */
+		onReport?: (message: Statement) => void;
+		mayReport?: (message: Statement) => boolean;
 	} = $props();
 
 	const shown = $derived(messages.find((m) => m.statementId === reactions.shownId));
@@ -73,6 +78,12 @@
 		onhide={onHide && mayHide?.(message)
 			? () => {
 					onHide(message);
+					reactions.target = null;
+				}
+			: undefined}
+		onreport={onReport && mayReport?.(message)
+			? () => {
+					onReport(message);
 					reactions.target = null;
 				}
 			: undefined}

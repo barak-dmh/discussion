@@ -17,6 +17,7 @@
 		onedit,
 		ondelete,
 		onhide,
+		onreport,
 		onpick,
 		onclose,
 	}: {
@@ -38,6 +39,8 @@
 		ondelete?: () => void;
 		/** Hide this message. Given only to an admin, for somebody else's. */
 		onhide?: () => void;
+		/** Report this message to the admins. */
+		onreport?: () => void;
 		onpick: (emoji: string) => void;
 		onclose: () => void;
 	} = $props();
@@ -129,6 +132,11 @@
 			{#if onhide}
 				<button type="button" class="picker__more" aria-label={$t('Hide')} title={$t('Hide')} onclick={onhide}>
 					<Icon name="eyeOff" size={20} />
+				</button>
+			{/if}
+			{#if onreport}
+				<button type="button" class="picker__more" aria-label={$t('Report')} title={$t('Report')} onclick={onreport}>
+					<Icon name="flag" size={20} />
 				</button>
 			{/if}
 			{#if branchHref}

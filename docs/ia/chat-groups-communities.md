@@ -202,7 +202,7 @@ A reply can go into a branch of its message, so a side talk does not fill the gr
 
 ## 17. Hiding a message (2026-12-28)
 
-Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (in Hebrew). Reports and suspensions are not built yet.
+Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (in Hebrew). Reports are in §19. Suspensions are not built yet.
 
 - **Who:** a group's admin hides messages of members; a community's admin also those of admins, in every group of the community. Nobody hides or brings back their own message. A member who sends the request by hand is refused.
 - **How:** "Hide" next to a message (or in the reaction bar on touch), with a reason. Everyone sees "This message was hidden by an admin" in its place; its reply branch stays open. Admins see "Bring back" there, which first shows them the text, the reason and who hid it.
@@ -228,3 +228,16 @@ Stored as in every Freedi product: a title, and paragraphs under it.
 - Paragraphs are not messages: they are not counted as replies or as unread.
 - **Question pages (`/q`)** send the text whole and let Freedi's functions split it: they rate a piece of evidence by the text it was created with. The page puts the paragraphs back under their first line (`stores/messages.ts`), where they used to look like replies.
 - **Direction:** each line goes by its own first word, as in the box where it was written: English on the left, Hebrew or Arabic on the right (`unicode-bidi: plaintext`). Links and tagged names do not count.
+
+## 19. Reports (2026-12-28)
+
+Stage 2 of the moderation tools (§17).
+
+- **Who reports:** any member, a message of somebody else ("Report" next to it, or in the reaction bar on touch) or another member (tap them in the group info). With a reason, and a few words if they like. Whoever may hide a message sees "Hide" there instead of "Report".
+- **Who sees it:** the group's admins and the community's, in the bell and under "Reports" in the group info. Never the person it is about, also when they are an admin. Admins see who reported; the writer is not told.
+- **One row for each message or member**, with the number of reports. The same person counts once while it is open.
+- **What an admin does:** goes to the message, hides it (§17), or closes the reports without action. Hiding a message anywhere closes its reports. Closing takes the notice away from every admin. If a new report came since the admin looked, closing is refused.
+- **Stored** in `chatReports/{m_<message> | u_<group>_<member>}`, which only the server reads and writes. It has no copy of the message's text: admins see what the message says now, and whether it was edited since. Closing deletes the document; `chatModerationLog` keeps who closed it, when, and the reasons.
+- **At most 20 reports a day** for each person (`chatReportCounts`).
+- **When the only admin is reported,** nobody else can handle it. The person who reports is told so. The PRD wants these to reach the app team, but no address was chosen yet.
+- No phone notification: only the bell and a pop-up inside the app.

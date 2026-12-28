@@ -4,7 +4,7 @@
 
 > עותק של [המסמך המקורי](https://claude.ai/artifact/FXAJUjz4iYEYTPMtJ8RCN8). ההחלטות בסוף התקבלו לפי ההמלצות.
 >
-> **מצב הבנייה:** שלב 1 (הסתרה ושחזור) נבנה; ראו סעיף 17 ב-[chat-groups-communities.md](../ia/chat-groups-communities.md). שלבים 2 ו-3 עוד לא נבנו.
+> **מצב הבנייה:** שלב 1 (הסתרה ושחזור) ושלב 2 (דיווח) נבנו; ראו סעיפים 17 ו-19 ב-[chat-groups-communities.md](../ia/chat-groups-communities.md). שלב 3 (השהיה) עוד לא נבנה.
 
 ## הבעיה והמטרה
 

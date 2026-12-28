@@ -7,12 +7,14 @@ import { parseMentions } from '$lib/groups/mentions';
 import { parseNewId } from '$lib/groups/pending';
 import { messageOf, statusOf } from '$lib/server/groupForms';
 import { hideActions } from '$lib/server/hideActions';
+import { reportActions } from '$lib/server/reportActions';
 import { deleteMessage, editMessage } from '$lib/server/messageEdit';
 import { requireUser } from '$lib/server/requireUser';
 import { getStatement } from '$lib/server/conversation';
 
 export const actions: Actions = {
 	...hideActions,
+	...reportActions,
 	...membershipActions,
 	/** Join the community and this group in one step (asked first on the page). */
 	joinWithCommunity: async ({ locals, params, url }) => {

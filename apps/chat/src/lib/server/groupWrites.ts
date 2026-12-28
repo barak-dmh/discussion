@@ -418,12 +418,19 @@ export async function belongsTo(groupId: string, message: Statement): Promise<bo
 	return message.parentId === groupId || (await getStatement(message.parentId))?.parentId === groupId;
 }
 
-/** A message that this person may react to or vote on, or an error. */
-export async function messageToRespondTo(user: SessionUser, groupId: string, messageId: string): Promise<Statement> {
-	const [group, message] = await Promise.all([getStatement(groupId), getStatement(messageId)]);
+/** The group, once this person is known to belong to it. */
+export async function groupOfMine(user: SessionUser, groupId: string): Promise<Statement> {
+	const group = await getStatement(groupId);
 	if (!group || !isGroup(group) || group.hide) throw error(404, 'Group not found');
 	const { role, communityRole, readable } = await readAccessOf(group, group.parentId, user.uid);
-	if (!readable || !canReact(role, communityRole)) throw error(403, 'You cannot react in this group');
+	if (!readable || !canReact(role, communityRole)) throw error(403, 'You cannot do this in this group');
+
+	return group;
+}
+
+/** A message that this person may react to, vote on or report, or an error. */
+export async function messageToRespondTo(user: SessionUser, groupId: string, messageId: string): Promise<Statement> {
+	const [message] = await Promise.all([getStatement(messageId), groupOfMine(user, groupId)]);
 	if (!message || !isMessage(message) || !(await belongsTo(groupId, message))) throw error(404, 'Message not found');
 
 	return message;

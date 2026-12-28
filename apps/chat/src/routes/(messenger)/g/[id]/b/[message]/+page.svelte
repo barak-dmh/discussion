@@ -11,6 +11,8 @@
 	import { dayChip } from '$lib/groups/dates';
 	import { goneText, mayHide } from '$lib/groups/hidden';
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
+	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
+	import type { ReportTarget } from '$lib/groups/reports';
 	import { MessageReactions } from '$lib/groups/messageReactions.svelte';
 	import { MessageVotes } from '$lib/groups/messageVotes.svelte';
 	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
@@ -69,6 +71,11 @@
 		message.creatorId !== data.uid &&
 		!pendingIds.has(message.statementId) &&
 		mayHide({ group: data.role, community: data.communityRole }, { group: roleOf.get(message.creatorId), community: null });
+	/** Who may hide it has no need to report it. */
+	const mayReport = (message: Statement) =>
+		data.canReact && message.creatorId !== data.uid && !pendingIds.has(message.statementId) && !mayModerate(message);
+	let reporting = $state<ReportTarget | null>(null);
+	const askReport = (message: Statement) => (reporting = { kind: 'message', id: message.statementId });
 	const names = $derived(
 		new Map([
 			...[root, ...replies].map((m) => [m.creatorId, m.creator?.displayName ?? ''] as const),
@@ -109,6 +116,7 @@
 		replyTo = null;
 		own.reset();
 		moderating = null;
+		reporting = null;
 		reactions.reset();
 		votes.reset();
 		following = true;
@@ -176,6 +184,7 @@
 		onEdit={data.canPost && !waiting && message.creatorId === data.uid ? own.startEdit : undefined}
 		onDelete={data.canPost && !waiting && message.creatorId === data.uid ? own.askDelete : undefined}
 		onModerate={mayModerate(message) ? (target) => (moderating = target) : undefined}
+		onReport={mayReport(message) ? askReport : undefined}
 		onQuoteClick={jumpTo}
 	/>
 	{#if !goneText(message)}
@@ -211,8 +220,9 @@
 
 <DeleteMessage bind:message={own.deleting} />
 <ModerateMessage bind:message={moderating} {groupId} />
+<ReportDialog bind:target={reporting} />
 
-<ReactionLayer {reactions} {votes} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? own.startEdit : undefined} onDelete={data.canPost ? own.askDelete : undefined} onHide={(message) => (moderating = message)} mayHide={mayModerate} />
+<ReactionLayer {reactions} {votes} messages={[root, ...replies]} uid={data.uid} {names} canReact={data.canReact} onEdit={data.canPost ? own.startEdit : undefined} onDelete={data.canPost ? own.askDelete : undefined} onHide={(message) => (moderating = message)} mayHide={mayModerate} onReport={askReport} {mayReport} />
 
 <footer class="thread__footer">
 	{#if data.canPost}

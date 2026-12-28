@@ -1,12 +1,14 @@
 <!--
   The members of a group or community. An admin taps a member to make them an
-  admin or to undo that, through the page's `?/setAdmin`.
+  admin or to undo that, through the page's `?/setAdmin`. A member may report
+  another one.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { t } from '$lib/i18n';
 	import { isAdminRole, type MemberSummary } from '$lib/groups/model';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import Icon from '$lib/components/messenger/Icon.svelte';
 	import ListRow from '$lib/components/messenger/ListRow.svelte';
 
 	let {
@@ -16,6 +18,7 @@
 		creatorId,
 		canManage = false,
 		community = false,
+		onreport,
 	}: {
 		members: MemberSummary[];
 		title: string;
@@ -23,6 +26,8 @@
 		creatorId: string;
 		canManage?: boolean;
 		community?: boolean;
+		/** Asks to report a member to the admins. Missing where that is not possible. */
+		onreport?: (member: MemberSummary) => void;
 	} = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -51,7 +56,7 @@
 		<li>
 			<ListRow
 				title={member.uid === uid ? $t('You') : member.displayName}
-				onclick={canChange(member) ? () => choose(member) : undefined}
+				onclick={canChange(member) || (onreport && member.uid !== uid) ? () => choose(member) : undefined}
 			>
 				{#snippet leading()}<Avatar name={member.displayName} photoURL={member.photoURL} size={44} />{/snippet}
 				{#snippet trailing()}
@@ -85,12 +90,24 @@
 			<input type="hidden" name="memberId" value={chosen.uid} />
 			<input type="hidden" name="admin" value={chosenIsAdmin ? 'false' : 'true'} />
 			<h2 id="member-title" dir="auto">{chosen.displayName}</h2>
+			{#if onreport}
+				<button
+					type="button"
+					class="members__report"
+					onclick={() => {
+						dialog?.close();
+						if (chosen) onreport(chosen);
+					}}><Icon name="flag" size={20} />{$t('Report this member')}</button
+				>
+			{/if}
 			{#if error}<p class="dialog__error" role="alert">{error}</p>{/if}
 			<div class="dialog__buttons">
 				<button type="button" onclick={() => dialog?.close()}>{$t('Cancel')}</button>
-				<button class:dialog__danger={chosenIsAdmin} disabled={busy}>
-					{chosenIsAdmin ? $t('Dismiss as admin') : makeLabel}
-				</button>
+				{#if canChange(chosen)}
+					<button class:dialog__danger={chosenIsAdmin} disabled={busy}>
+						{chosenIsAdmin ? $t('Dismiss as admin') : makeLabel}
+					</button>
+				{/if}
 			</div>
 		</form>
 	{/if}
@@ -119,6 +136,19 @@
 		color: var(--chat-unread);
 		font-size: 0.72rem;
 		font-weight: 600;
+	}
+	.members__report {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		min-height: 44px;
+		margin-bottom: var(--space-sm);
+		padding: 0;
+		border: none;
+		background: none;
+		font: inherit;
+		color: var(--critique);
+		cursor: pointer;
 	}
 	.dialog {
 		@include small-dialog;

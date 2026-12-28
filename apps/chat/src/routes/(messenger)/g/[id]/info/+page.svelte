@@ -7,11 +7,17 @@
 	import JoinRequests from '$lib/components/groups/JoinRequests.svelte';
 	import MemberList from '$lib/components/groups/MemberList.svelte';
 	import RenameContainer from '$lib/components/groups/RenameContainer.svelte';
+	import Reports from '$lib/components/groups/Reports.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import ListRow from '$lib/components/messenger/ListRow.svelte';
+	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
 	import RowButton from '$lib/components/messenger/RowButton.svelte';
+	import type { ReportTarget } from '$lib/groups/reports';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	let reporting = $state<ReportTarget | null>(null);
+	let sent = $state(0);
 
 	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : data.group.statement);
 	const isMember = $derived(
@@ -60,6 +66,12 @@
 		<section class="info__card info__card--padded"><JoinRequests waiting={data.waiting} /></section>
 	{/if}
 
+	{#if data.isAdmin}
+		{#key data.group.statementId}
+			<section class="info__card info__card--padded"><Reports groupId={data.group.statementId} {sent} /></section>
+		{/key}
+	{/if}
+
 	<section class="info__card">
 		<MemberList
 			members={data.members}
@@ -68,6 +80,7 @@
 			creatorId={data.group.creatorId}
 			canManage={data.isAdmin && !data.isAnnouncements}
 			community={data.isAnnouncements}
+			onreport={data.canReact ? (member) => (reporting = { kind: 'member', id: member.uid, name: member.displayName }) : undefined}
 		/>
 	</section>
 
@@ -79,6 +92,8 @@
 		</section>
 	{/if}
 </main>
+
+<ReportDialog bind:target={reporting} onsent={() => sent++} />
 
 <style lang="scss">
 	.info {

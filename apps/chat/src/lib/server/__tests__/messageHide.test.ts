@@ -192,6 +192,14 @@ describe('hiding a message', () => {
 		expect(await viewHidden(ADMIN, 'g1', 'm1')).toMatchObject({ text: TEXT });
 	});
 
+	it('closes the reports about it, for every admin', async () => {
+		db.set('chatReports/m_m1', { id: 'm_m1', kind: 'message', messageId: 'm1', groupId: 'g1', aboutId: 'writer', reports: {}, told: ['chief'] });
+		db.set('inAppNotifications/chief_m_m1_reported', { userId: 'chief' });
+		await hide();
+		expect(db.has('chatReports/m_m1')).toBe(false);
+		expect(db.has('inAppNotifications/chief_m_m1_reported')).toBe(false);
+	});
+
 	it('refuses a member, the writer, and an admin for another admin’s message', async () => {
 		const as = (uid: string) => ({ uid }) as never;
 		await expect(hideMessage(as('writer'), 'g1', 'm1', 'spam')).rejects.toMatchObject({ status: 400 });

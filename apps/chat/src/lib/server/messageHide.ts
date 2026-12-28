@@ -17,10 +17,9 @@ import { belongsTo } from './groupWrites';
 import { readParagraphs } from './messageBody';
 import { rolesOf } from './groups';
 import { HIDDEN, QUOTE_LENGTH, changeInTransaction, setCopies } from './messageEdit';
+import { LOG, closeMessageReports } from './reports';
 import type { SessionUser } from './writeActions';
 
-/** Who did what, when and why. Never the text. */
-const LOG = 'chatModerationLog';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After this the text is erased, and the message cannot come back. */
 const KEPT_DAYS = 30;
@@ -143,6 +142,7 @@ export async function hideMessage(
 
 	// The message is hidden: what fails from here on is logged and undoes nothing.
 	await setCopies(messageId, '', paragraphIds);
+	await closeMessageReports(messageId).catch(logError('reports not closed'));
 	await tellWriter(group, message, reason, now).catch(logError('writer not told'));
 	await eraseExpired(now).catch(logError('old hidden messages not erased'));
 }

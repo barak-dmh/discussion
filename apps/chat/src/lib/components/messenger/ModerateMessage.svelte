@@ -9,7 +9,16 @@
 	import { t, tp } from '$lib/i18n';
 	import type { HiddenView } from '$lib/server/messageHide';
 
-	let { message = $bindable(null), groupId }: { message?: Statement | null; groupId: string } = $props();
+	let {
+		message = $bindable(null),
+		groupId,
+		ondone,
+	}: {
+		message?: Pick<Statement, 'statementId' | 'deletedAt'> | null;
+		groupId: string;
+		/** It was hidden, or brought back. */
+		ondone?: () => void;
+	} = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
 	let busy = $state(false);
@@ -54,8 +63,10 @@
 
 				return async ({ result }) => {
 					busy = false;
-					if (result.type === 'success') message = null;
-					else error = failed(result.status);
+					if (result.type === 'success') {
+						message = null;
+						ondone?.();
+					} else error = failed(result.status);
 				};
 			}}
 		>

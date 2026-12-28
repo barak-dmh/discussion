@@ -357,7 +357,7 @@
 
 	/** Show my message at once with a clock; the server copy replaces it. */
 	function addPending(body: string, quoted: Statement | null, mentions: Mention[]): string {
-		const message = pendingMessage(messages[messages.length - 1] ?? data.group, body, data.uid, quoted, mentions);
+		const message = pendingMessage(data.group.statementId, body, data.uid, quoted, mentions);
 		pending = [...pending, message];
 
 		return message.statementId;

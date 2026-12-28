@@ -1,4 +1,4 @@
-import { getRandomUID } from '@freedi/shared-types';
+import { StatementType, getRandomUID } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
 import type { Mention } from './mentions';
 import { descriptionOf, splitMessage } from './messageText';
@@ -12,11 +12,12 @@ export function parseNewId(value: unknown): string | undefined {
 }
 
 /**
- * My message as it shows until the server's copy arrives. `like` is any message or group beside it.
+ * My message as it shows until the server's copy arrives. Nothing is copied from the
+ * messages beside it: a deleted one would mark this one deleted too.
  * The server stores it under this same id: with another one, both would show for a moment.
  */
 export function pendingMessage(
-	like: Statement,
+	parentId: string,
 	body: string,
 	uid: string,
 	quoted: Statement | null,
@@ -26,15 +27,13 @@ export function pendingMessage(
 	const { title, paragraphs } = splitMessage(body);
 
 	return {
-		...like,
 		statementId: getRandomUID(ID_LENGTH),
+		parentId,
+		statementType: StatementType.statement,
 		statement: title,
-		// Never that of `like`.
 		description: descriptionOf(paragraphs) || undefined,
 		creatorId: uid,
-		reactions: undefined,
 		mentions,
-		descendantMessageCount: undefined,
 		createdAt: now,
 		lastUpdate: now,
 		replyTo: quoted

@@ -488,6 +488,8 @@
 			word-break: break-word;
 			// Each line that was written is a line on the screen.
 			white-space: pre-line;
+			// Every line by its own first letter, as in the box where it was written.
+			unicode-bidi: plaintext;
 			color: var(--text-body);
 		}
 

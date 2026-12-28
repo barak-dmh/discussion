@@ -227,3 +227,4 @@ Stored as in every Freedi product: a title, and paragraphs under it.
 - Empty lines between paragraphs are not kept. After 100 paragraphs, the rest of the lines share the last one.
 - Paragraphs are not messages: they are not counted as replies or as unread.
 - **Question pages (`/q`)** send the text whole and let Freedi's functions split it: they rate a piece of evidence by the text it was created with. The page puts the paragraphs back under their first line (`stores/messages.ts`), where they used to look like replies.
+- **Direction:** each line goes by its own first word, as in the box where it was written: English on the left, Hebrew or Arabic on the right (`unicode-bidi: plaintext`). Links and tagged names do not count.

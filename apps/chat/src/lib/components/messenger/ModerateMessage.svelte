@@ -5,7 +5,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { Statement } from '@freedi/shared-types';
-	import { dirFor } from '$lib/chat/direction';
 	import { HIDE_REASONS, isHidden } from '$lib/groups/hidden';
 	import { t, tp } from '$lib/i18n';
 	import type { HiddenView } from '$lib/server/messageHide';
@@ -64,7 +63,7 @@
 			{#if restoring}
 				<h2 id="moderate-title">{$t('Bring this message back?')}</h2>
 				{#if view}
-					<blockquote dir={dirFor(view.text)}>{view.text}</blockquote>
+					<blockquote>{view.text}</blockquote>
 					<p class="dialog__note">{$tp('Hidden by {{name}}', { name: view.byName })} · {$t(HIDE_REASONS[view.reason])}</p>
 				{/if}
 			{:else}
@@ -123,6 +122,7 @@
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--text-body) 6%, transparent);
 		white-space: pre-wrap;
+		unicode-bidi: plaintext;
 		overflow-wrap: anywhere;
 	}
 </style>

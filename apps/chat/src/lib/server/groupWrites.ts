@@ -21,6 +21,7 @@ import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { readAccessOf, rolesOf } from './groups';
 import { checkMentions, mentionAudience, tellMentioned, type MentionAudience } from './mentions';
+import { writeParagraphs } from './messageBody';
 import { afterBranchReply, afterGroupMessage } from './withoutFunctions';
 import {
 	JoinPolicy,
@@ -42,6 +43,7 @@ import {
 	subscriptionIdOf,
 } from '$lib/groups/model';
 import { goneText } from '$lib/groups/hidden';
+import { descriptionOf, splitMessage } from '$lib/groups/messageText';
 import type { Mention } from '$lib/groups/mentions';
 import type { SessionUser } from './writeActions';
 
@@ -365,8 +367,9 @@ export async function sendGroupMessage(
 		replyToId ? getStatement(replyToId) : null,
 		checkMentions(body, claimed, groupId),
 	]);
+	const { title, paragraphs } = splitMessage(body);
 	const base = createStatementObject({
-		statement: body,
+		statement: title,
 		statementType: StatementType.statement,
 		...(id ? { statementId: id } : {}),
 		parentId,
@@ -390,11 +393,15 @@ export async function sendGroupMessage(
 					},
 				}
 			: {}),
+		...(paragraphs.length ? { description: descriptionOf(paragraphs) } : {}),
 		...(mentions.length ? { mentions } : {}),
 	};
 
 	// `create`, not `set`: an id from a browser must never replace something that is there.
-	await adminDb.collection(STATEMENTS).doc(message.statementId).create(message);
+	const batch = adminDb.batch();
+	batch.create(adminDb.collection(STATEMENTS).doc(message.statementId), message);
+	writeParagraphs(batch, message, paragraphs);
+	await batch.commit();
 	const audience = await audienceOf(message, groupId);
 	const tagged = new Set(audience?.members.map((sub) => sub.userId));
 	await (branch ? afterBranchReply(message, branch, tagged) : afterGroupMessage(message, tagged));

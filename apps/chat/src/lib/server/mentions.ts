@@ -5,6 +5,7 @@
  */
 import { Collections, NotificationFrequency, NotificationTriggerType, SourceApp } from '@freedi/shared-types';
 import type { NotificationSettings, NotificationType, Statement, StatementSubscription } from '@freedi/shared-types';
+import { fullText } from '$lib/groups/messageText';
 import { mentionNoticeId, mentionedIn, type Mention } from '$lib/groups/mentions';
 import { branchPath, isActiveRole, subscriptionIdOf, toMemberSummary, unreadCount } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
@@ -105,7 +106,7 @@ export async function tellMentioned(
 			parentId: message.parentId,
 			parentStatement: (branch ?? group).statement,
 			statementType: message.statementType,
-			text: message.statement,
+			text: fullText(message),
 			creatorId: message.creatorId,
 			creatorName: message.creator.displayName,
 			creatorImage: message.creator.photoURL ?? null,

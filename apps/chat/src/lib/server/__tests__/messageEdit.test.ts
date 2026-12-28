@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { docs, updates, access, found, fresh, hidden } = vi.hoisted(() => ({
+const { docs, updates, access, found, fresh, hidden, paragraphs, removed } = vi.hoisted(() => ({
+	/** The paragraph statements under the message. */
+	paragraphs: [] as { statementId: string; statement: string; order: number }[],
+	removed: [] as string[],
 	hidden: new Set<string>(),
 	// What a transaction reads, when it differs from what the earlier check saw (a change in between).
 	fresh: new Map<string, Record<string, unknown>>(),
@@ -17,6 +20,7 @@ vi.mock('../firebaseAdmin', () => ({
 		collection: (name: string) => ({
 			doc: (id: string) => `${name}/${id}`,
 			where: (field: string) => ({
+				where: () => 'paragraphs/',
 				get: async () => ({ docs: (found.get(`${name}:${field}`) ?? []).map((ref) => ({ ref })) }),
 			}),
 		}),
@@ -24,12 +28,18 @@ vi.mock('../firebaseAdmin', () => ({
 			run({
 				get: async (ref: string) => {
 					const [collection, id] = ref.split('/');
+					if (collection === 'paragraphs') {
+						return { docs: paragraphs.map((p) => ({ ref: { id: p.statementId }, data: () => p })) };
+					}
 					if (collection === 'chatHidden') return { data: () => (hidden.has(id) ? {} : undefined) };
 					const data = fresh.get(id) ?? docs.get(id);
 
 					return { data: () => data };
 				},
-				update: (ref: string, data: Record<string, unknown>) => updates.push({ id: ref, data }),
+				update: (ref: string | { id: string }, data: Record<string, unknown>) =>
+					updates.push({ id: typeof ref === 'string' ? ref : ref.id, data }),
+				set: (ref: string, data: Record<string, unknown>) => updates.push({ id: ref, data }),
+				delete: (ref: { id: string }) => removed.push(ref.id),
 			}),
 		batch: () => ({
 			update: (id: string, data: Record<string, unknown>) => updates.push({ id, data }),
@@ -57,6 +67,8 @@ const message = (extra = {}) => ({
 describe('editMessage', () => {
 	beforeEach(() => {
 		updates.length = 0;
+		paragraphs.length = 0;
+		removed.length = 0;
 		found.clear();
 		fresh.clear();
 		docs.clear();
@@ -79,6 +91,25 @@ describe('editMessage', () => {
 		expect(updates[0].id).toBe('statements/m1');
 		expect(updates[0].data).toMatchObject({ statement: 'new words' });
 		expect(typeof updates[0].data.editedAt).toBe('number');
+	});
+
+	it('keeps the first line in the message and each later line as a paragraph', async () => {
+		docs.set('m1', message({ description: 'Monday\n\nat 10', topParentId: 'c1', creator: { uid: 'me', displayName: 'Me' } }));
+		docs.set('g1', group({ lastSubStatements: [{ statementId: 'm1', statement: 'old', description: 'Monday\n\nat 10' }] }));
+		paragraphs.push({ statementId: 'p0', statement: 'Monday', order: 0 }, { statementId: 'p1', statement: 'at 10', order: 1 });
+		await editMessage(ME, 'g1', 'm1', 'old\nTuesday');
+		expect(updates[0].data).toMatchObject({ statement: 'old', description: 'Tuesday' });
+		expect(updates.find((u) => u.id === 'p0')?.data).toMatchObject({ statement: 'Tuesday' });
+		expect(removed).toEqual(['p1']);
+		expect(updates.find((u) => u.id === 'statements/g1')?.data.lastSubStatements).toEqual([
+			{ statementId: 'm1', statement: 'old', description: 'Tuesday' },
+		]);
+	});
+
+	it('saves nothing when no line changed', async () => {
+		docs.set('m1', message({ description: 'Monday' }));
+		await editMessage(ME, 'g1', 'm1', 'old\nMonday');
+		expect(updates).toHaveLength(0);
 	});
 
 	it('refuses empty text', async () => {
@@ -127,6 +158,8 @@ describe('editMessage', () => {
 describe('deleteMessage', () => {
 	beforeEach(() => {
 		updates.length = 0;
+		paragraphs.length = 0;
+		removed.length = 0;
 		found.clear();
 		fresh.clear();
 		docs.clear();
@@ -140,6 +173,14 @@ describe('deleteMessage', () => {
 		expect(updates[0].id).toBe('statements/m1');
 		expect(updates[0].data).toMatchObject({ statement: '' });
 		expect(typeof updates[0].data.deletedAt).toBe('number');
+	});
+
+	it('removes the later lines, and their notices', async () => {
+		paragraphs.push({ statementId: 'p0', statement: 'secret', order: 0 });
+		found.set('inAppNotifications:statementId', ['inAppNotifications/n1']);
+		await deleteMessage(ME, 'g1', 'm1');
+		expect(removed).toEqual(['p0']);
+		expect(updates[0].data).toHaveProperty('description');
 	});
 
 	it('refuses someone else’s message, even for an admin', async () => {
@@ -188,6 +229,8 @@ describe('deleteMessage', () => {
 describe('races and branch previews', () => {
 	beforeEach(() => {
 		updates.length = 0;
+		paragraphs.length = 0;
+		removed.length = 0;
 		found.clear();
 		fresh.clear();
 		docs.clear();
@@ -208,6 +251,10 @@ describe('races and branch previews', () => {
 		await expect(deleteMessage(ME, 'g1', 'm1')).rejects.toMatchObject({ status: 409 });
 		expect(updates).toHaveLength(0);
 		hidden.clear();
+		// The server's record is erased after 30 days: the mark is enough.
+		docs.set('m1', message({ statement: '', hiddenAt: 5 }));
+		await expect(editMessage(ME, 'g1', 'm1', 'again')).rejects.toMatchObject({ status: 409 });
+		expect(updates).toHaveLength(0);
 	});
 
 	it('a delete that lost the race to another delete writes nothing', async () => {

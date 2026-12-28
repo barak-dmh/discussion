@@ -4,6 +4,7 @@
 	import { dirFor, textDirection } from '$lib/chat/direction';
 	import { clockTime } from '$lib/groups/dates';
 	import { goneText, isHidden } from '$lib/groups/hidden';
+	import { fullText } from '$lib/groups/messageText';
 	import { summarize, type Reactions } from '$lib/groups/reactions';
 	import { senderColour, type Ticks } from '$lib/groups/conversation';
 	import Avatar from '$lib/components/Avatar.svelte';
@@ -71,10 +72,11 @@
 	// Deleted or hidden: the bubble stays in place, but nothing can be done with it.
 	const goneKey = $derived(goneText(message));
 	const gone = $derived(goneKey !== null);
+	const text = $derived(fullText(message));
 	// `dir="auto"` text that runs against the page puts its last line's free end on
 	// the other side, so the time gets a line of its own instead of a reserved gap.
 	const against = $derived.by(() => {
-		const direction = textDirection(message.statement);
+		const direction = textDirection(text);
 
 		return direction !== null && (direction === 'rtl') !== isRTL($lang);
 	});
@@ -170,10 +172,10 @@
 		{/if}
 
 		{#if !gone}
-			<Attachments text={message.statement} />
+			<Attachments {text} />
 		{/if}
 
-		<span class="msg__text" dir={gone ? undefined : dirFor(message.statement)}>{#if goneKey}{$t(goneKey)}{:else}<LinkedText text={message.statement} mentions={message.mentions} />{/if}<span class="msg__spacer" aria-hidden="true"></span></span>
+		<span class="msg__text" dir={gone ? undefined : dirFor(text)}>{#if goneKey}{$t(goneKey)}{:else}<LinkedText {text} mentions={message.mentions} />{/if}<span class="msg__spacer" aria-hidden="true"></span></span>
 
 		{#if onModerate && isHidden(message) && !message.deletedAt}
 			<button type="button" class="msg__restore" onclick={() => onModerate(message)}>{$t('Bring back')}</button>

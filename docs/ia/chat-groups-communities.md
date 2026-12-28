@@ -211,4 +211,18 @@ Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (i
 - **The writer** gets a notice in the bell with the reason, without the admin's name.
 - **After 30 days** the text cannot come back. It is erased the next time anybody hides a message; a TTL policy on `chatHidden.expiresAt` would do it on time.
 - `chatModerationLog` keeps who hid or restored what, when and why, without the text. No screen shows it yet.
-- **Known gap:** Freedi's functions copy the later lines of a message into paragraph statements (`splitStatementIntoParagraphs`). Hiding and deleting do not reach those copies.
+- **Later lines** of the message (§18) are emptied where they stand, not removed: Freedi's functions may tell the branch's followers about a paragraph that is made again. Bringing back fills them.
+- **A writer who takes the mark off** in the database does not win: "Hide" works again, keeps the first text, and drops what they wrote since.
+- **Known gap:** Freedi's functions keep the earlier text of every changed statement in its `statementHistory` for 90 days. No browser may read it, but it outlives the 30 days above. The same goes for deleted messages.
+
+## 18. A message of several lines (2026-12-28)
+
+Stored as in every Freedi product: a title, and paragraphs under it.
+
+- **The first line** is the message's `statement`. **Each later line** is a statement of type `paragraph` under the message, with an `order`. `description` holds the later lines joined by an empty line, exactly as Freedi's `fn_syncParagraphChildrenToDescription` joins them.
+- **The chat shows** `statement` and `description` together (`groups/messageText.ts`), so there is no query for each message. Messages that Freedi's functions had already split show all their lines again.
+- **The chat writes all three at once** (`server/messageBody.ts`), so Freedi's `splitStatementIntoParagraphs` has nothing left to split.
+- **Editing** uses the paragraphs again that are there, and adds or removes only the difference. **Deleting** removes them. **Search** finds words in every line.
+- **The chat list, quotes and Freedi's phone notifications** show the first line only.
+- Empty lines between paragraphs are not kept. After 100 paragraphs, the rest of the lines share the last one.
+- Paragraphs are not messages: they are not counted as replies or as unread.

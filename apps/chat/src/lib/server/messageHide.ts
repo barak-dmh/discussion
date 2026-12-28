@@ -9,10 +9,12 @@ import { Collections, NotificationTriggerType, SourceApp } from '@freedi/shared-
 import type { NotificationType, Statement } from '@freedi/shared-types';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HIDE_REASONS, goneText, hiddenNoticeId, mayHide, type HideReason } from '$lib/groups/hidden';
+import { fullText } from '$lib/groups/messageText';
 import { isGroup, isMessage } from '$lib/groups/model';
 import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { belongsTo } from './groupWrites';
+import { readParagraphs } from './messageBody';
 import { rolesOf } from './groups';
 import { HIDDEN, QUOTE_LENGTH, changeInTransaction, setCopies } from './messageEdit';
 import type { SessionUser } from './writeActions';
@@ -32,6 +34,8 @@ interface HiddenRecord {
 	messageId: string;
 	groupId: string;
 	kept: Kept;
+	/** The words of its paragraphs, which stay where they are, empty. Missing on older records. */
+	paragraphs?: { id: string; text: string }[];
 	reason: HideReason;
 	byUid: string;
 	byName: string;
@@ -94,7 +98,7 @@ export async function hideMessage(
 ): Promise<void> {
 	const { group, message } = await moderated(user, groupId, messageId);
 	const now = Date.now();
-	await changeInTransaction(
+	const paragraphIds = await changeInTransaction(
 		groupId,
 		messageId,
 		() => ({
@@ -107,14 +111,22 @@ export async function hideMessage(
 			replyTo: FieldValue.delete(),
 		}),
 		() => null,
-		(tx, fresh) => {
-			const kept: Kept = Object.fromEntries(
-				KEPT_FIELDS.filter((field) => fresh[field] !== undefined).map((field) => [field, fresh[field]]),
-			);
+		(tx, fresh, stored, earlier) => {
+			// Hidden already, and its writer took the mark off: what they put there since is dropped.
+			const before = earlier && !isExpired(earlier as HiddenRecord) ? (earlier as HiddenRecord) : null;
+			const kept: Kept =
+				before?.kept ??
+				Object.fromEntries(
+					KEPT_FIELDS.filter((field) => fresh[field] !== undefined).map((field) => [field, fresh[field]]),
+				);
+			const paragraphs =
+				before?.paragraphs ?? stored.map(({ ref, data }) => ({ id: ref.id, text: data.statement }));
+			for (const { ref } of stored) tx.update(ref, { statement: '', hide: true, lastUpdate: now });
 			const record: HiddenRecord = {
 				messageId,
 				groupId,
 				kept,
+				paragraphs,
 				reason,
 				byUid: user.uid,
 				byName: user.displayName ?? 'Anonymous',
@@ -124,10 +136,11 @@ export async function hideMessage(
 			tx.set(hiddenRef(messageId), record);
 			tx.set(adminDb.collection(LOG).doc(), logEntry('hide', user, groupId, message, reason));
 		},
+		{ hideAgain: true },
 	);
 
 	// The message is hidden: what fails from here on is logged and undoes nothing.
-	await setCopies(messageId, '');
+	await setCopies(messageId, '', paragraphIds);
 	await tellWriter(group, message, reason, now).catch(logError('writer not told'));
 	await eraseExpired(now).catch(logError('old hidden messages not erased'));
 }
@@ -139,7 +152,7 @@ export async function viewHidden(user: SessionUser, groupId: string, messageId: 
 	if (!record || isExpired(record)) throw error(404, 'The text is not kept any more');
 	const { kept, reason, byName, hiddenAt } = record;
 
-	return { text: kept.statement ?? '', reason, byName, hiddenAt };
+	return { text: fullText(kept), reason, byName, hiddenAt };
 }
 
 /** Brings a hidden message back as it was. Its reactions, votes and replies never left. */
@@ -149,6 +162,7 @@ export async function restoreMessage(user: SessionUser, groupId: string, message
 	const kept = await adminDb.runTransaction(async (tx) => {
 		const record = (await tx.get(hiddenRef(messageId))).data() as HiddenRecord | undefined;
 		if (!record || isExpired(record)) throw error(404, 'The text is not kept any more');
+		const stored = await readParagraphs(tx, messageId);
 		// The message it quotes may have gone, or come back, in the meantime.
 		const { replyTo } = record.kept;
 		if (replyTo) {
@@ -165,6 +179,11 @@ export async function restoreMessage(user: SessionUser, groupId: string, message
 			hiddenAt: FieldValue.delete(),
 			lastUpdate: Date.now(),
 		});
+		const words = new Map(record.paragraphs?.map(({ id, text }) => [id, text]));
+		for (const { ref } of stored) {
+			const text = words.get(ref.id);
+			if (text !== undefined) tx.update(ref, { statement: text, hide: false, lastUpdate: Date.now() });
+		}
 		tx.delete(hiddenRef(messageId));
 		tx.set(adminDb.collection(LOG).doc(), logEntry('restore', user, groupId, message, record.reason));
 

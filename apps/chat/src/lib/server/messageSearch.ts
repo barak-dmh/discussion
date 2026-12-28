@@ -7,6 +7,7 @@ import { error } from '@sveltejs/kit';
 import { Collections } from '@freedi/shared-types';
 import type { Statement } from '@freedi/shared-types';
 import { isAnnouncements, isGroup, isMessage } from '$lib/groups/model';
+import { fullText } from '$lib/groups/messageText';
 import { MIN_QUERY, cleanQuery, snippetOf, type FoundMessage } from '$lib/groups/search';
 import type { Votes } from '$lib/groups/votes';
 import { getStatement, toStatement, withTimeout } from './conversation';
@@ -26,6 +27,7 @@ const CONTEXT = 30;
 const FIELDS = [
 	'statementId',
 	'statement',
+	'description',
 	'statementType',
 	'parentId',
 	'hide',
@@ -79,7 +81,7 @@ export async function searchMessages(uid: string, text: string, groupId?: string
 	const found = await Promise.all(
 		groups.map(async (group) =>
 			(await messagesOf(group.statementId, groupId ? IN_ONE_GROUP : IN_EACH_GROUP)).flatMap((message): FoundMessage[] => {
-				const snippet = snippetOf(message.statement, query);
+				const snippet = snippetOf(fullText(message), query);
 				if (!snippet) return [];
 
 				return [

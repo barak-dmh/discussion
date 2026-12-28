@@ -45,6 +45,7 @@ import {
 import { goneText } from '$lib/groups/hidden';
 import { descriptionOf, splitMessage } from '$lib/groups/messageText';
 import type { Mention } from '$lib/groups/mentions';
+import { refuseSuspended } from './suspensions';
 import type { SessionUser } from './writeActions';
 
 const STATEMENTS = Collections.statements;
@@ -356,6 +357,7 @@ export async function sendGroupMessage(
 	if (!readable || !canPost(group, role, communityRole)) {
 		throw error(403, 'You cannot post in this group');
 	}
+	await refuseSuspended(user.uid, [groupId, group.parentId]);
 
 	const branch = branchOf ? await getStatement(branchOf) : null;
 	if (branchOf && (!branch || !isMessage(branch) || branch.parentId !== groupId)) {
@@ -428,10 +430,18 @@ export async function groupOfMine(user: SessionUser, groupId: string): Promise<S
 	return group;
 }
 
-/** A message that this person may react to, vote on or report, or an error. */
-export async function messageToRespondTo(user: SessionUser, groupId: string, messageId: string): Promise<Statement> {
+/** A message of a group this person belongs to, or an error. */
+export async function messageOfMyGroup(user: SessionUser, groupId: string, messageId: string): Promise<Statement> {
 	const [message] = await Promise.all([getStatement(messageId), groupOfMine(user, groupId)]);
 	if (!message || !isMessage(message) || !(await belongsTo(groupId, message))) throw error(404, 'Message not found');
+
+	return message;
+}
+
+/** A message that this person may react to or vote on, or an error. */
+export async function messageToRespondTo(user: SessionUser, groupId: string, messageId: string): Promise<Statement> {
+	const [message, group] = await Promise.all([messageOfMyGroup(user, groupId, messageId), groupOfMine(user, groupId)]);
+	await refuseSuspended(user.uid, [groupId, group.parentId]);
 
 	return message;
 }

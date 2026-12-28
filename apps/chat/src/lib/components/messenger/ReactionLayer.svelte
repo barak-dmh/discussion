@@ -53,9 +53,10 @@
 	{@const { message, anchor } = reactions.target}
 	<ReactionPicker
 		{anchor}
+		{canReact}
 		mine={reactions.of(message)[uid]}
 		vote={votes.mine(message)}
-		onvote={canVoteOn(message, uid)
+		onvote={canReact && canVoteOn(message, uid)
 			? (vote) => {
 					votes.vote(message, vote);
 					reactions.target = null;

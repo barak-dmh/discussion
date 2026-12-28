@@ -7,11 +7,24 @@
 	import { HIDE_REASONS } from '$lib/groups/hidden';
 	import { clockTime, dayChip } from '$lib/groups/dates';
 	import { ACTION_WORDS, reportNews, type AdminAction, type ModerationView, type ReportView } from '$lib/groups/reports';
+	import type { SuspendedMember } from '$lib/groups/suspensions';
 	import { lang, t, tp } from '$lib/i18n';
 	import { notifications } from '$lib/stores/notifications';
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
 
-	let { groupId, sent }: { groupId: string; /** How many reports I sent from this page. */ sent: number } = $props();
+	let {
+		groupId,
+		done,
+		suspended = $bindable([]),
+		onsuspend,
+	}: {
+		groupId: string;
+		/** Changes when I did something elsewhere on the page that shows here. */
+		done: number;
+		/** Who is suspended now, for the member list. */
+		suspended?: SuspendedMember[];
+		onsuspend: (uid: string, name: string) => void;
+	} = $props();
 
 	let reports = $state<ReportView[] | null>(null);
 	let actions = $state<AdminAction[]>([]);
@@ -23,7 +36,7 @@
 		try {
 			const res = await fetch(`/g/${groupId}/reports`);
 			if (!res.ok) throw new Error(String(res.status));
-			({ reports, actions } = (await res.json()) as ModerationView);
+			({ reports, actions, suspended } = (await res.json()) as ModerationView);
 			error = '';
 		} catch (e) {
 			console.error('[chat] reports not loaded:', e instanceof Error ? e.message : e);
@@ -31,11 +44,11 @@
 		}
 	}
 
-	// Loaded at first, and again when a report came, also my own, or another admin did something.
+	// Loaded at first, and again when a report came, I did something, or another admin did.
 	const news = $derived(reportNews($notifications, groupId));
 	$effect(() => {
 		void news;
-		void sent;
+		void done;
 		void load();
 	});
 </script>
@@ -96,6 +109,9 @@
 						{@const statementId = item.messageId}
 						<button type="button" class="reports__hide" onclick={() => (hiding = { statementId })}>{$t('Hide message')}</button>
 					{/if}
+					{#if item.maySuspend && !suspended.some((s) => s.uid === item.aboutId)}
+						<button type="button" class="reports__hide" onclick={() => onsuspend(item.aboutId, item.aboutName)}>{$t('Suspend')}</button>
+					{/if}
 					<button disabled={busy}>{$t('Close without action')}</button>
 				</form>
 			</li>
@@ -104,12 +120,12 @@
 	{#if actions.length > 0}
 		<h3 class="reports__done">{$t('What admins did')}</h3>
 		<ul class="reports__who">
-			{#each actions as done, i (i)}
+			{#each actions as line, i (i)}
 				<li>
-					{$tp(ACTION_WORDS[done.action], { admin: done.byName, name: done.aboutName })}
-					· {done.reasons.map($t).join(', ')}
-					· {dayChip(done.at, $lang, $t)} {clockTime(done.at, $lang)}
-					{#if done.href}<a href={done.href}>{$t('Go to message')}</a>{/if}
+					{$tp(ACTION_WORDS[line.action], { admin: line.byName, name: line.aboutName })}
+					{#if line.reasons.length}· {line.reasons.map($t).join(', ')}{/if}
+					· {dayChip(line.at, $lang, $t)} {clockTime(line.at, $lang)}
+					{#if line.href}<a href={line.href}>{$t('Go to message')}</a>{/if}
 				</li>
 			{/each}
 		</ul>

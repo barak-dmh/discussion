@@ -9,6 +9,7 @@
 
 	let {
 		anchor,
+		canReact,
 		mine,
 		vote = 0,
 		onvote,
@@ -23,6 +24,8 @@
 	}: {
 		/** Where the message is on the screen. */
 		anchor: DOMRect;
+		/** False while I am suspended: then only what is left to me shows. */
+		canReact: boolean;
 		/** My reaction now, if any. */
 		mine?: string;
 		/** My vote now. */
@@ -105,6 +108,7 @@
 			</div>
 		{/if}
 		<div class="picker__bar">
+			{#if canReact}
 			{#each QUICK_REACTIONS as emoji (emoji)}
 				<button
 					type="button"
@@ -116,6 +120,7 @@
 			<button type="button" class="picker__more" aria-label={$t('More emojis')} title={$t('More emojis')} onclick={() => (all = true)}>
 				<Icon name="plus" size={20} />
 			</button>
+			{/if}
 			<button type="button" class="picker__more" aria-label={$t('Copy')} title={$t('Copy')} onclick={copy}>
 				<Icon name="copy" size={20} />
 			</button>

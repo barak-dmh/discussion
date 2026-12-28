@@ -26,6 +26,7 @@ import {
   writeParagraphs,
   type StoredParagraph,
 } from "./messageBody";
+import { refuseSuspended } from "./suspensions";
 import type { SessionUser } from "./writeActions";
 
 /** The group and the message, once this person is allowed to change that message. */
@@ -149,6 +150,8 @@ export async function editMessage(
   if (body.length > MAX_MESSAGE_LENGTH) throw error(400, "Message is too long");
 
   const { group, message } = await ownMessage(user, groupId, messageId);
+  // Deleting stays open to them: that only takes words back.
+  await refuseSuspended(user.uid, [groupId, group.parentId]);
   if (message.deletedAt) throw error(409, "This message was deleted");
   if (body === fullText((await withLines([message]))[0])) return;
   const { title, paragraphs } = splitMessage(body);

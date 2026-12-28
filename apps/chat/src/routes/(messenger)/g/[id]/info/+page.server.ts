@@ -1,7 +1,8 @@
-/** `/g/[id]/info` — group info: description, members, invite, leave, and reports for its admins. */
+/** `/g/[id]/info` — group info: description, members, invite, leave, and for its admins reports and suspending. */
 import type { Actions } from './$types';
 import { hideActions } from '$lib/server/hideActions';
 import { membershipActions } from '$lib/server/membershipActions';
 import { reportActions } from '$lib/server/reportActions';
+import { suspendActions } from '$lib/server/suspendActions';
 
-export const actions: Actions = { ...membershipActions, ...hideActions, ...reportActions };
+export const actions: Actions = { ...membershipActions, ...hideActions, ...reportActions, ...suspendActions };

@@ -66,9 +66,10 @@ vi.mock('../groupWrites', () => {
 	};
 });
 
-import { closeMessageReports, dismissReports, listReports, report } from '../reports';
+import { closeMessageReports, dismissReports, report, viewModeration } from '../reports';
 
 const as = (uid: string) => ({ uid, displayName: uid.toUpperCase() }) as never;
+const listReports = async (user: never, groupId: string) => (await viewModeration(user, groupId)).reports;
 const M1 = { kind: 'message', id: 'm1' } as const;
 const noticesTo = () =>
 	[...db].filter(([path]) => path.startsWith('inAppNotifications/')).map(([, row]) => row.userId).sort();
@@ -195,6 +196,19 @@ describe('reports', () => {
 		expect((await only()).editedSince).toBe(true);
 		db.set('statements/m1', { ...db.get('statements/m1'), deletedAt: 5 });
 		expect(await only()).toMatchObject({ gone: 'This message was deleted', text: '', mayHide: false });
+	});
+
+	it('come with what admins did, newest first, but not with what was done about whoever asks', async () => {
+		const entry = { groupId: 'g1', messageId: 'm1', writerId: 'writer', byName: 'Chief', reason: 'spam' };
+		db.set('chatModerationLog/a', { ...entry, action: 'hide', at: 1 });
+		db.set('chatModerationLog/b', { ...entry, action: 'restore', at: 2 });
+		db.set('chatModerationLog/c', { ...entry, action: 'hide', at: 3, writerId: 'boss' });
+		db.set('chatModerationLog/d', { ...entry, action: 'hide', at: 4, groupId: 'g2' });
+		expect((await viewModeration(as('boss'), 'g1')).actions).toMatchObject([
+			{ action: 'restore', byName: 'Chief', aboutName: 'Writer', reasons: ['Spam'], href: '/g/g1?m=m1' },
+			{ action: 'hide' },
+		]);
+		expect((await viewModeration(as('chief'), 'g1')).actions).toHaveLength(3);
 	});
 
 	it('stop at 20 a day for each person', async () => {

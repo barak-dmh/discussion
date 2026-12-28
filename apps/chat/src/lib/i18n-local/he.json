@@ -211,5 +211,10 @@
   "Close without action": "סגירה בלי פעולה",
   "The reports did not load. Try again.": "הדיווחים לא נטענו. נסו שוב.",
   "A new report came in the meantime. Look again before closing.": "בינתיים הגיע דיווח חדש. כדאי לבדוק שוב לפני שסוגרים.",
-  "The report was saved": "הדיווח נשמר"
+  "The report was saved": "הדיווח נשמר",
+  "An admin hid a message": "הודעה הוסתרה בידי מנהל",
+  "What admins did": "פעולות של מנהלים",
+  "{{admin}} hid a message by {{name}}": "הודעה של {{name}} הוסתרה בידי {{admin}}",
+  "{{admin}} brought back a message by {{name}}": "הודעה של {{name}} הוחזרה בידי {{admin}}",
+  "{{admin}} closed a report about {{name}}": "דיווח על {{name}} נסגר בידי {{admin}}"
 }

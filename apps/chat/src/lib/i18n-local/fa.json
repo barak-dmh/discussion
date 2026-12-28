@@ -211,5 +211,10 @@
   "Close without action": "بستن بدون اقدام",
   "The reports did not load. Try again.": "گزارش‌ها بارگذاری نشد. دوباره امتحان کنید.",
   "A new report came in the meantime. Look again before closing.": "در این میان گزارش تازه‌ای رسید. پیش از بستن دوباره نگاه کنید.",
-  "The report was saved": "گزارش ذخیره شد"
+  "The report was saved": "گزارش ذخیره شد",
+  "An admin hid a message": "یکی از مدیران پیامی را پنهان کرد",
+  "What admins did": "کارهای مدیران",
+  "{{admin}} hid a message by {{name}}": "{{admin}} پیامی از {{name}} را پنهان کرد",
+  "{{admin}} brought back a message by {{name}}": "{{admin}} پیامی از {{name}} را بازگرداند",
+  "{{admin}} closed a report about {{name}}": "{{admin}} گزارشی دربارهٔ {{name}} را بست"
 }

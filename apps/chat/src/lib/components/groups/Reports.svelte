@@ -1,15 +1,20 @@
-<!-- For admins: what members reported in this group. One row for each message or member, however many reported it. -->
+<!--
+  For admins: what members reported in this group, one row for each message or
+  member however many reported it, and under it what admins did lately.
+-->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { HIDE_REASONS } from '$lib/groups/hidden';
-	import { reportNews, type ReportView } from '$lib/groups/reports';
-	import { t, tp } from '$lib/i18n';
+	import { clockTime, dayChip } from '$lib/groups/dates';
+	import { ACTION_WORDS, reportNews, type AdminAction, type ModerationView, type ReportView } from '$lib/groups/reports';
+	import { lang, t, tp } from '$lib/i18n';
 	import { notifications } from '$lib/stores/notifications';
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
 
 	let { groupId, sent }: { groupId: string; /** How many reports I sent from this page. */ sent: number } = $props();
 
 	let reports = $state<ReportView[] | null>(null);
+	let actions = $state<AdminAction[]>([]);
 	let error = $state('');
 	let hiding = $state<{ statementId: string } | null>(null);
 	let busy = $state(false);
@@ -18,7 +23,7 @@
 		try {
 			const res = await fetch(`/g/${groupId}/reports`);
 			if (!res.ok) throw new Error(String(res.status));
-			reports = await res.json();
+			({ reports, actions } = (await res.json()) as ModerationView);
 			error = '';
 		} catch (e) {
 			console.error('[chat] reports not loaded:', e instanceof Error ? e.message : e);
@@ -26,7 +31,7 @@
 		}
 	}
 
-	// Loaded at first, and again when a report came, also my own, or another admin handled one.
+	// Loaded at first, and again when a report came, also my own, or another admin did something.
 	const news = $derived(reportNews($notifications, groupId));
 	$effect(() => {
 		void news;
@@ -96,6 +101,19 @@
 			</li>
 		{/each}
 	</ul>
+	{#if actions.length > 0}
+		<h3 class="reports__done">{$t('What admins did')}</h3>
+		<ul class="reports__who">
+			{#each actions as done, i (i)}
+				<li>
+					{$tp(ACTION_WORDS[done.action], { admin: done.byName, name: done.aboutName })}
+					· {done.reasons.map($t).join(', ')}
+					· {dayChip(done.at, $lang, $t)} {clockTime(done.at, $lang)}
+					{#if done.href}<a href={done.href}>{$t('Go to message')}</a>{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </section>
 
 <ModerateMessage bind:message={hiding} {groupId} ondone={load} />
@@ -158,6 +176,16 @@
 		form .reports__hide {
 			color: var(--critique);
 		}
+	}
+	.reports .reports__done {
+		margin: var(--space-md) 0 var(--space-xs);
+	}
+	.reports__who li {
+		padding: 4px 0;
+	}
+	.reports__who a {
+		font-weight: 600;
+		color: var(--chat-unread);
 	}
 	.reports__count {
 		min-width: 20px;

@@ -211,5 +211,10 @@
   "Close without action": "Sluiten zonder actie",
   "The reports did not load. Try again.": "De meldingen zijn niet geladen. Probeer het opnieuw.",
   "A new report came in the meantime. Look again before closing.": "Er kwam intussen een nieuwe melding. Kijk opnieuw voordat je sluit.",
-  "The report was saved": "De melding is opgeslagen"
+  "The report was saved": "De melding is opgeslagen",
+  "An admin hid a message": "Een beheerder heeft een bericht verborgen",
+  "What admins did": "Acties van beheerders",
+  "{{admin}} hid a message by {{name}}": "{{admin}} heeft een bericht van {{name}} verborgen",
+  "{{admin}} brought back a message by {{name}}": "{{admin}} heeft een bericht van {{name}} teruggezet",
+  "{{admin}} closed a report about {{name}}": "{{admin}} heeft een melding over {{name}} gesloten"
 }

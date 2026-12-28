@@ -5,7 +5,7 @@
  */
 import type { NotificationType, Role, Statement } from '@freedi/shared-types';
 import { canManage, isAdminRole } from './model';
-import { REPORT_SUFFIX } from './reports';
+import { HID_SUFFIX, REPORT_SUFFIX } from './reports';
 
 /** The field is this app's own, not in Freedi's types. */
 type Hideable = Pick<Statement, 'deletedAt'> & { hiddenAt?: number };
@@ -60,6 +60,7 @@ export function hiddenNoticeId(writerId: string, messageId: string): string {
 /** What a notice of the moderation tools is about, by the end of its id (translation keys). */
 const ABOUT: Record<string, string> = {
 	[NOTICE_SUFFIX]: 'An admin hid your message',
+	[HID_SUFFIX]: 'An admin hid a message',
 	[REPORT_SUFFIX.message]: 'A message was reported',
 	[REPORT_SUFFIX.member]: 'A member was reported',
 };

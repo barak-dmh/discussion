@@ -213,7 +213,7 @@ Stage 1 of the moderation tools, see the [PRD](../prd/14-moderation-tools.md) (i
 - `chatModerationLog` keeps who hid or restored what, when and why, without the text. No screen shows it yet.
 - **Later lines** of the message (§18) are emptied where they stand, not removed: Freedi's functions may tell the branch's followers about a paragraph that is made again. Bringing back fills them.
 - **A writer who takes the mark off** in the database does not win: "Hide" works again, keeps the first text, and drops what they wrote since.
-- **Known gap:** Freedi's functions keep the earlier text of every changed statement in its `statementHistory` for 90 days. No browser may read it, but it outlives the 30 days above. The same goes for deleted messages.
+- **No other copy:** Freedi's functions keep the earlier text of a changed statement in its `statementHistory` for 90 days, but not of a hidden or deleted chat message (since 2026-12-28 on `freedi-test`). What was hidden or deleted before that goes when its 90 days are over.
 
 ## 18. A message of several lines (2026-12-28)
 

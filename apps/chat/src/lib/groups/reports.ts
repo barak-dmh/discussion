@@ -1,6 +1,7 @@
 /** What a group's admins see: reports of a message or of a member, and what admins did. The server keeps both (`server/reports.ts`). */
 import type { NotificationType } from '@freedi/shared-types';
 import type { HideReason } from './hidden';
+import type { RemovedMember } from './removals';
 import type { SuspendedMember } from './suspensions';
 
 export const MAX_NOTE_LENGTH = 300;
@@ -40,7 +41,7 @@ export interface ReportView {
 
 /** One line of what admins did in a group. Never the text of a message. */
 export interface AdminAction {
-	action: 'hide' | 'restore' | 'dismiss' | 'suspend' | 'unsuspend';
+	action: 'hide' | 'restore' | 'dismiss' | 'suspend' | 'unsuspend' | 'remove' | 'undoRemove';
 	byName: string;
 	/** Who wrote the message, or the member. */
 	aboutName: string;
@@ -55,6 +56,7 @@ export interface ModerationView {
 	reports: ReportView[];
 	actions: AdminAction[];
 	suspended: SuspendedMember[];
+	removed: RemovedMember[];
 }
 
 /** A line of the record, with `{{admin}}` and `{{name}}` (translation keys). */
@@ -64,6 +66,8 @@ export const ACTION_WORDS: Record<AdminAction['action'], string> = {
 	dismiss: '{{admin}} closed a report about {{name}}',
 	suspend: '{{admin}} suspended {{name}}',
 	unsuspend: '{{admin}} ended the suspension of {{name}}',
+	remove: '{{admin}} removed {{name}}',
+	undoRemove: '{{admin}} undid the removal of {{name}}',
 };
 
 export const REPORT_SUFFIX = { message: '_reported', member: '_reportedMember' } as const;
@@ -73,7 +77,10 @@ export const HID_SUFFIX = '_hidByAdmin';
 export const SUSPENDED_MEMBER_SUFFIX = '_suspendedMember';
 /** The notice to the suspended person. Here and not in `suspensions.ts`, which needs `hidden.ts`, which needs this. */
 export const SUSPENDED_SUFFIX = '_suspended';
-const ADMIN_SUFFIXES = [...Object.values(REPORT_SUFFIX), HID_SUFFIX, SUSPENDED_MEMBER_SUFFIX];
+/** The same two, when a member is removed for good. */
+export const REMOVED_MEMBER_SUFFIX = '_removedMember';
+export const REMOVED_SUFFIX = '_removed';
+const ADMIN_SUFFIXES = [...Object.values(REPORT_SUFFIX), HID_SUFFIX, SUSPENDED_MEMBER_SUFFIX, REMOVED_MEMBER_SUFFIX];
 
 /** An admin's notice about a reported message or member. One, however many report it. */
 export function reportNoticeId(adminId: string, reportId: string, kind: ReportKind): string {

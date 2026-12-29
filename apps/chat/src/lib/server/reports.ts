@@ -10,9 +10,10 @@ import { Collections, NotificationTriggerType, Role, SourceApp, StatementType } 
 import type { NotificationType, Statement, StatementSubscription } from '@freedi/shared-types';
 import { HIDE_REASONS, goneText, mayHide, type HideReason } from '$lib/groups/hidden';
 import { fullText } from '$lib/groups/messageText';
-import { canManage, isActiveRole, isGroup, subscriptionIdOf, toMemberSummary } from '$lib/groups/model';
+import { canManage, isActiveRole, isAdminRole, isGroup, subscriptionIdOf, toMemberSummary } from '$lib/groups/model';
 import {
 	HID_SUFFIX,
+	REMOVED_MEMBER_SUFFIX,
 	SUSPENDED_MEMBER_SUFFIX,
 	MAX_NOTE_LENGTH,
 	infoPath,
@@ -30,6 +31,7 @@ import { settingsOf } from './groupPush';
 import { rolesOf } from './groups';
 import { groupOfMine, messageOfMyGroup } from './groupWrites';
 import { withLines } from './messageBody';
+import { removalsIn, wasAdmin } from './removals';
 import { suspendedIn } from './suspensions';
 import type { SessionUser } from './writeActions';
 
@@ -190,24 +192,33 @@ export async function forgetHidden(group: Statement, messageId: string): Promise
 	await batch.commit();
 }
 
-const suspendedMemberNoticeId = (adminId: string, groupId: string, memberId: string) =>
-	`${adminId}_${groupId}_${memberId}${SUSPENDED_MEMBER_SUFFIX}`;
+const memberNoticeId = (adminId: string, groupId: string, memberId: string, suffix: string) =>
+	`${adminId}_${groupId}_${memberId}${suffix}`;
 
-/** The other admins of the group and the community hear that a member was suspended and why. */
-export async function tellAdminsSuspended(user: SessionUser, group: Statement, memberId: string, reason: HideReason, now: number): Promise<void> {
-	const others = (await adminsOf(group)).filter((uid) => uid !== user.uid && uid !== memberId);
-	const idFor = (uid: string) => suspendedMemberNoticeId(uid, group.statementId, memberId);
-	await putInBell(group, others, `s_${group.statementId}_${memberId}`, idFor, reason, now);
-}
+/** The other admins of the group and the community hear that something was done about a member, and why. */
+const tellAdminsOf =
+	(suffix: string) =>
+	async (user: SessionUser, group: Statement, memberId: string, reason: HideReason, now: number): Promise<void> => {
+		const others = (await adminsOf(group)).filter((uid) => uid !== user.uid && uid !== memberId);
+		const idFor = (uid: string) => memberNoticeId(uid, group.statementId, memberId, suffix);
+		await putInBell(group, others, `s_${group.statementId}_${memberId}`, idFor, reason, now);
+	};
 
-/** It was ended early: those notices are old news. */
-export async function forgetSuspended(group: Statement, memberId: string): Promise<void> {
-	const batch = adminDb.batch();
-	for (const uid of await adminsOf(group)) {
-		batch.delete(adminDb.collection(Collections.inAppNotifications).doc(suspendedMemberNoticeId(uid, group.statementId, memberId)));
-	}
-	await batch.commit();
-}
+/** It was undone: those notices are old news. */
+const forgetNoticesOf =
+	(suffix: string) =>
+	async (group: Statement, memberId: string): Promise<void> => {
+		const batch = adminDb.batch();
+		for (const uid of await adminsOf(group)) {
+			batch.delete(adminDb.collection(Collections.inAppNotifications).doc(memberNoticeId(uid, group.statementId, memberId, suffix)));
+		}
+		await batch.commit();
+	};
+
+export const tellAdminsSuspended = tellAdminsOf(SUSPENDED_MEMBER_SUFFIX);
+export const forgetSuspended = forgetNoticesOf(SUSPENDED_MEMBER_SUFFIX);
+export const tellAdminsRemoved = tellAdminsOf(REMOVED_MEMBER_SUFFIX);
+export const forgetRemoved = forgetNoticesOf(REMOVED_MEMBER_SUFFIX);
 
 /** `about` stands where a message's id does, and is none: hiding a message empties the notices of its id. */
 async function putInBell(
@@ -262,16 +273,29 @@ export async function groupIManage(user: SessionUser, groupId: string): Promise<
 /** The reports of a group and what its admins did, for one of them. Nothing about whoever asks. */
 export async function viewModeration(user: SessionUser, groupId: string): Promise<ModerationView> {
 	const group = await groupIManage(user, groupId);
-	const [reports, actions, suspended] = await Promise.all([
+	const [reports, actions, suspended, removals, roles] = await Promise.all([
 		listReports(user, group),
 		listActions(user, groupId),
 		suspendedIn([groupId, group.parentId]),
+		removalsIn([groupId, group.parentId]),
+		rolesOf(user.uid, [group.parentId]),
 	]);
+
+	const isCommunityAdmin = isAdminRole(roles.get(group.parentId));
 
 	return {
 		reports,
 		actions,
 		suspended: suspended.map(({ uid, until, reason, placeId }) => ({ uid, until, reason, wide: placeId !== groupId })),
+		removed: removals
+			.filter((record) => record.uid !== user.uid)
+			.sort((a, b) => b.at - a.at)
+			.map((record) => {
+				const wide = record.placeId !== groupId;
+				const { uid, name, reason, at } = record;
+
+				return { uid, name, reason, at, wide, mayUndo: isCommunityAdmin || !(wide || wasAdmin(record)) };
+			}),
 	};
 }
 
@@ -361,7 +385,7 @@ async function listReports(user: SessionUser, group: Statement): Promise<ReportV
 				gone,
 				editedSince: !gone && (message?.editedAt ?? 0) > (reports[0]?.at ?? 0),
 				mayHide: Boolean(message) && !gone && mayHide(mine, theirs),
-				maySuspend: Boolean(theirs.group ?? theirs.community) && maySuspend(mine, theirs),
+				maySuspend: Boolean(theirs.group ?? theirs.community) && ![theirs.group, theirs.community].includes(Role.banned) && maySuspend(mine, theirs),
 				reports,
 				lastAt: record.lastAt,
 			};

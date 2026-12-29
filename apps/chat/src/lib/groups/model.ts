@@ -101,7 +101,9 @@ export function roleOnJoin(policy: JoinPolicy): Role {
 }
 
 /**
- * May this person read the container's messages? Mirrors firestore.rules:
+ * May this person read the container's messages? Someone who was removed never
+ * does, also where it is open to all: the rules do not check that. For the rest
+ * it mirrors firestore.rules:
  * open scope → anyone signed in; otherwise an active role at the level that
  * governs the scope, or an admin role at the top (community admins see all).
  */
@@ -110,9 +112,9 @@ export function canRead(
 	roleAtScope: Role | undefined | null,
 	roleAtTop: Role | undefined | null,
 ): boolean {
+	if (roleAtScope === Role.banned || roleAtTop === Role.banned) return false;
 	const scope = target.accessScope ?? OPEN_ACCESS_SCOPE;
 	if (scope === OPEN_ACCESS_SCOPE) return true;
-	if (roleAtScope === Role.banned || roleAtTop === Role.banned) return false;
 
 	return isActiveRole(roleAtScope) || isAdminRole(roleAtTop);
 }

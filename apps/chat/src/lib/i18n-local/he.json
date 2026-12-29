@@ -237,5 +237,22 @@
   "You cannot write here until {{time}}": "אי אפשר לכתוב כאן עד {{time}}",
   "Reason": "סיבה",
   "You can still read, and delete your own messages.": "אפשר עדיין לקרוא, ולמחוק הודעות שלך.",
-  "An admin suspended a member": "חבר הושהה בידי מנהל"
+  "An admin suspended a member": "חבר הושהה בידי מנהל",
+  "Remove this member": "הסרת החבר הזה",
+  "Remove {{name}}?": "להסיר את {{name}}?",
+  "They will not be able to read, write or join again, also with an invite link, until an admin undoes it. They will see the reason. Their messages stay.": "אחרי ההסרה אי אפשר לקרוא, לכתוב או להצטרף שוב, גם לא עם קישור הזמנה, עד שמנהל יבטל אותה. הסיבה תוצג לחבר. ההודעות שכתב יישארו.",
+  "From the whole community, with all its groups": "מכל הקהילה, עם כל הקבוצות שלה",
+  "Remove": "הסרה",
+  "Undo the removal of {{name}}?": "לבטל את ההסרה של {{name}}?",
+  "They come back as what they were before.": "החבר יחזור לתפקיד שהיה לו קודם.",
+  "Undo removal": "ביטול ההסרה",
+  "Removed members": "חברים שהוסרו",
+  "From the whole community": "מכל הקהילה",
+  "Only a community admin can undo this.": "רק מנהל של הקהילה יכול לבטל את זה.",
+  "An admin removed you from this group.": "הוסרת מהקבוצה הזאת בידי מנהל.",
+  "An admin removed you from this community.": "הוסרת מהקהילה הזאת בידי מנהל.",
+  "An admin removed you": "הוסרת בידי מנהל",
+  "An admin removed a member": "חבר הוסר בידי מנהל",
+  "{{admin}} removed {{name}}": "{{name}} הוסר/ה בידי {{admin}}",
+  "{{admin}} undid the removal of {{name}}": "ההסרה של {{name}} בוטלה בידי {{admin}}"
 }

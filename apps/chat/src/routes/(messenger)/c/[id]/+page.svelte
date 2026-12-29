@@ -10,6 +10,7 @@
 	import RenameContainer from '$lib/components/groups/RenameContainer.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import ListRow from '$lib/components/messenger/ListRow.svelte';
+	import RemovedNote from '$lib/components/messenger/RemovedNote.svelte';
 	import RowButton from '$lib/components/messenger/RowButton.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -45,7 +46,9 @@
 			<h2>{data.community.statement}</h2>
 			<p>{$t('Community')} · {memberCount}</p>
 			{#if data.community.description}<p class="community__description" dir="auto">{data.community.description}</p>{/if}
-			{#if data.role === 'waiting'}
+			{#if data.removed}
+				<RemovedNote removed={data.removed} />
+			{:else if data.role === 'waiting'}
 				<p class="community__waiting">{$t('Your request to join is waiting for an admin.')}</p>
 			{:else}
 				<form method="POST" action="?/join" use:enhance>
@@ -104,12 +107,12 @@
 				<ul class="community__list">
 					{#each others as row (row.group.statementId)}
 						<li>
-							<ListRow title={row.group.statement} subtitle={row.group.description}>
+							<ListRow title={row.group.statement} subtitle={row.role === 'banned' ? $t('An admin removed you from this group.') : row.group.description}>
 								{#snippet leading()}<GroupIcon name={row.group.statement} size={50} />{/snippet}
 								{#snippet trailing()}
 									{#if row.role === 'waiting'}
 										<span class="community__requested">{$t('Requested')}</span>
-									{:else}
+									{:else if row.role !== 'banned'}
 										<form method="POST" action={`/g/${row.group.statementId}?/join`} use:enhance>
 											<button class="community__join">
 												{row.policy === 'approval' ? $t('Ask to join') : $t('Join')}

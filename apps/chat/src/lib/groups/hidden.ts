@@ -5,7 +5,7 @@
  */
 import type { NotificationType, Role, Statement } from '@freedi/shared-types';
 import { canManage, isAdminRole } from './model';
-import { HID_SUFFIX, REPORT_SUFFIX, SUSPENDED_MEMBER_SUFFIX, SUSPENDED_SUFFIX } from './reports';
+import { HID_SUFFIX, REMOVED_MEMBER_SUFFIX, REMOVED_SUFFIX, REPORT_SUFFIX, SUSPENDED_MEMBER_SUFFIX, SUSPENDED_SUFFIX } from './reports';
 
 /** The field is this app's own, not in Freedi's types. */
 type Hideable = Pick<Statement, 'deletedAt'> & { hiddenAt?: number };
@@ -62,6 +62,8 @@ const ABOUT: Record<string, string> = {
 	[NOTICE_SUFFIX]: 'An admin hid your message',
 	[SUSPENDED_SUFFIX]: 'You cannot write in the group for now',
 	[SUSPENDED_MEMBER_SUFFIX]: 'An admin suspended a member',
+	[REMOVED_SUFFIX]: 'An admin removed you',
+	[REMOVED_MEMBER_SUFFIX]: 'An admin removed a member',
 	[HID_SUFFIX]: 'An admin hid a message',
 	[REPORT_SUFFIX.message]: 'A message was reported',
 	[REPORT_SUFFIX.member]: 'A member was reported',

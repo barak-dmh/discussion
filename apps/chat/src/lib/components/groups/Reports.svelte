@@ -7,6 +7,7 @@
 	import { HIDE_REASONS } from '$lib/groups/hidden';
 	import { clockTime, dayChip } from '$lib/groups/dates';
 	import { ACTION_WORDS, reportNews, type AdminAction, type ModerationView, type ReportView } from '$lib/groups/reports';
+	import type { RemovedMember } from '$lib/groups/removals';
 	import type { SuspendedMember } from '$lib/groups/suspensions';
 	import { lang, t, tp } from '$lib/i18n';
 	import { notifications } from '$lib/stores/notifications';
@@ -16,6 +17,7 @@
 		groupId,
 		done,
 		suspended = $bindable([]),
+		removed = $bindable([]),
 		onsuspend,
 	}: {
 		groupId: string;
@@ -23,6 +25,7 @@
 		done: number;
 		/** Who is suspended now, for the member list. */
 		suspended?: SuspendedMember[];
+		removed?: RemovedMember[];
 		onsuspend: (uid: string, name: string) => void;
 	} = $props();
 
@@ -36,7 +39,7 @@
 		try {
 			const res = await fetch(`/g/${groupId}/reports`);
 			if (!res.ok) throw new Error(String(res.status));
-			({ reports, actions, suspended } = (await res.json()) as ModerationView);
+			({ reports, actions, suspended, removed } = (await res.json()) as ModerationView);
 			error = '';
 		} catch (e) {
 			console.error('[chat] reports not loaded:', e instanceof Error ? e.message : e);

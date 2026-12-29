@@ -254,3 +254,16 @@ Stage 3 of the moderation tools (§17, §19).
 - **What they see:** until when and why, in place of the message box, also when it begins or ends while the page is open. They are not told who did it. The rest of the group is not told. The other admins of the group and the community get a notice, and see it in the member list and under "What admins did".
 - **Stored** in `chatSuspensions/{uid}--{group or community}`, which only the server reads and writes. Not in the membership record: a member may change most of their own, and leaving and joining again would undo it.
 - **Known limits:** Freedi's rules know nothing of it, so somebody technical could still write straight to the database. A suspended group admin can still use the admin tools, but cannot write.
+
+## 21. Removing a member for good (2026-12-29)
+
+The step after stage 3 of the moderation tools (§20). The PRD accepts it without details, so what it left open is marked **[guess]**.
+
+- **What it stops:** reading, writing, editing, deleting, reacting, voting and inviting, in the group or in the whole community. The person cannot join again: not with the Join button, an invite link or a request, and not by leaving first. It has no end, until an admin undoes it.
+- **Who:** the same as suspending: a group's admin removes members, from that group. A community's admin also removes group admins, and may choose the whole community with all its groups, also those made later. Nobody removes a community admin (dismiss them first). **[guess]**
+- **Where:** tap a member in the group info. In Announcements it is always from the whole community, because everybody in the community is there. Removing closes the reports about the member.
+- **Undoing:** under "Removed members" in the group info. They get back every role and notification setting they had, also as an admin. **[guess]** Only a community's admin undoes a removal from the whole community, or of someone who was an admin. Someone who left the community meanwhile may join again instead.
+- **What they see:** that an admin removed them and why, in place of the messages and the Join button, and a notice in the bell. Not who did it. The rest of the group is not told; the other admins are, as with a suspension. **[guess]**
+- **Their messages stay.** An admin hides them one by one (§17). Decided by Barak, 2026-12-29.
+- **Stored** as the role `banned` in the membership, which the server and Freedi's rules already respected, and in `chatRemovals/{uid}--{group or community}`, which only the server reads and writes. The record has the reason and what to give back, and it refuses the person at the door also when their membership is gone.
+- **Known limit:** the database rules let anybody signed in read a group that is open to all, and any member of the community read a group that has no approval of its own. The chat refuses a removed person there, but somebody technical could still read straight from the database. Closing this needs a change of Freedi's rules.

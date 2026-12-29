@@ -10,6 +10,8 @@ import type { UnreadGroup } from '$lib/badge';
 import { withLines } from './messageBody';
 import type { Suspended } from '$lib/groups/suspensions';
 import { adminDb } from './firebaseAdmin';
+import type { Removed } from '$lib/groups/removals';
+import { removedFrom } from './removals';
 import { suspensionOf } from './suspensions';
 import { getStatement, toStatement, withTimeout } from './conversation';
 import { votesOf } from './messageVotes';
@@ -193,7 +195,12 @@ export interface CommunityLoad {
 	/** Empty for someone who is not a member. */
 	members: MemberSummary[];
 	memberCount: number;
+	/** An admin removed me. */
+	removed: Removed | null;
 }
+
+/** For who may not read it: the document has the text of its latest messages. */
+const withoutPreviews = (container: Statement): Statement => ({ ...container, lastSubStatements: [] });
 
 /** Screen 3 — a community, its groups and (for admins) people waiting to join. */
 export async function loadCommunity(id: string, uid: string): Promise<CommunityLoad> {
@@ -205,7 +212,7 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 
 	// A non-member sees the community card and a Join button, never its groups.
 	if (!isActiveRole(role)) {
-		return { community, role, policy, canCreateGroup: false, groups: [], waiting: [], members: [], memberCount: await countMembers(id) };
+		return { community: withoutPreviews(community), role, policy, canCreateGroup: false, groups: [], waiting: [], members: [], memberCount: await countMembers(id), removed: await removedFrom(uid, [{ id, role, wide: true }]) };
 	}
 
 	const snap = await withTimeout(
@@ -240,6 +247,7 @@ export async function loadCommunity(id: string, uid: string): Promise<CommunityL
 		// When each person last read is nobody else's business here.
 		members: sortMembers(active, uid).map((member) => ({ ...member, lastRead: 0 })),
 		memberCount: active.length,
+		removed: null,
 	};
 }
 
@@ -269,6 +277,8 @@ export interface GroupLoad {
 	canReact: boolean;
 	/** I may read, but not write, for now. */
 	suspended: Suspended | null;
+	/** An admin removed me, from the group or its community. */
+	removed: Removed | null;
 	isAdmin: boolean;
 	isAnnouncements: boolean;
 	messages: Statement[];
@@ -331,7 +341,8 @@ export async function readAccessOf(
 	const communityRole = roles.get(communityId) ?? null;
 	const roleAtScope = scopeId ? (roles.get(scopeId) ?? null) : role;
 
-	return { role, communityRole, readable: canRead(group, roleAtScope, communityRole) };
+	// Most groups are read by the role in the community: someone removed from this one group has a good one there.
+	return { role, communityRole, readable: role !== Role.banned && canRead(group, roleAtScope, communityRole) };
 }
 
 /** How far every other member has read, for the ticks of an open conversation. */
@@ -394,7 +405,14 @@ async function messagesUnder(parentId: string): Promise<Statement[]> {
 export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 	const base = await openGroup(id, uid);
 	const { isAdmin } = base;
-	if (!base.canRead) return { ...base, messages: [], myVotes: {}, waiting: [], members: [], communityAdmins: [], readByAllUpTo: null, myLastRead: 0 };
+	if (!base.canRead) {
+		const removed = await removedFrom(uid, [
+			{ id, role: base.role, wide: false },
+			{ id: base.community.statementId, role: base.communityRole, wide: true },
+		]);
+
+		return { ...base, group: withoutPreviews(base.group), community: withoutPreviews(base.community), removed, messages: [], myVotes: {}, waiting: [], members: [], communityAdmins: [], readByAllUpTo: null, myLastRead: 0 };
+	}
 
 	const messages = await messagesUnder(id);
 	const [{ active, waiting }, myVotes, communityAdmins] = await Promise.all([
@@ -406,6 +424,7 @@ export async function loadGroup(id: string, uid: string): Promise<GroupLoad> {
 
 	return {
 		...base,
+		removed: null,
 		messages,
 		myVotes,
 		waiting: isAdmin ? waiting : [],

@@ -33,6 +33,7 @@
 	import { goneText, mayHide } from '$lib/groups/hidden';
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
+	import RemovedNote from '$lib/components/messenger/RemovedNote.svelte';
 	import SuspendedNote from '$lib/components/messenger/SuspendedNote.svelte';
 	import type { ReportTarget } from '$lib/groups/reports';
 	import { parseMentions, type Mention } from '$lib/groups/mentions';
@@ -413,7 +414,11 @@
 		<section class="conversation__gate">
 			<GroupIcon name={data.group.statement} size={72} />
 			<h2>{groupName}</h2>
-			{#if data.role === 'waiting'}
+			<!-- Notices when I am let back in. -->
+			<SuspendedNote suspended={null} placeIds={[groupId, data.community.statementId]} />
+			{#if data.removed}
+				<RemovedNote removed={data.removed} />
+			{:else if data.role === 'waiting'}
 				<p>{$t('Your request to join is waiting for an admin.')}</p>
 			{:else}
 				<p>{$t('Only members can read this group.')}</p>

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { ActionData, PageData } from './$types';
+	import { invalidate } from '$app/navigation';
 	import { t, tp } from '$lib/i18n';
+	import { SCREEN } from '$lib/screens';
 	import GroupLevelChoice from '$lib/components/groups/GroupLevelChoice.svelte';
 	import GroupIcon from '$lib/components/groups/GroupIcon.svelte';
 	import InviteLink from '$lib/components/groups/InviteLink.svelte';
@@ -13,7 +15,10 @@
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
 	import RowButton from '$lib/components/messenger/RowButton.svelte';
 	import SuspendDialog from '$lib/components/messenger/SuspendDialog.svelte';
-	import type { MemberSummary } from '$lib/groups/model';
+	import RemoveDialog, { type RemoveTarget } from '$lib/components/messenger/RemoveDialog.svelte';
+	import RemovedMembers from '$lib/components/groups/RemovedMembers.svelte';
+	import type { RemovedMember } from '$lib/groups/removals';
+	import { isAdminRole, type MemberSummary } from '$lib/groups/model';
 	import { Role } from '@freedi/shared-types';
 	import type { ReportTarget } from '$lib/groups/reports';
 	import { maySuspend, type SuspendedMember } from '$lib/groups/suspensions';
@@ -26,6 +31,10 @@
 	/** For admins: who is suspended here, or in the whole community. */
 	let suspendedNow = $state<SuspendedMember[]>([]);
 	let suspending = $state<{ uid: string; name: string; now?: SuspendedMember } | null>(null);
+	/** For admins: who was removed from here, or from the whole community. */
+	let removedNow = $state<RemovedMember[]>([]);
+	let removing = $state<RemoveTarget | null>(null);
+	const isCommunityAdmin = $derived(isAdminRole(data.communityRole));
 	const suspensionOf = (uid: string) => suspendedNow.filter((s) => s.uid === uid).sort((a, b) => b.until - a.until)[0];
 	const askSuspend = (uid: string, name: string) => (suspending = { uid, name, now: suspensionOf(uid) });
 	const communityAdmins = $derived(new Set(data.communityAdmins));
@@ -86,7 +95,7 @@
 
 	{#if data.isAdmin}
 		{#key data.group.statementId}
-			<section class="info__card info__card--padded"><Reports groupId={data.group.statementId} {done} bind:suspended={suspendedNow} onsuspend={askSuspend} /></section>
+			<section class="info__card info__card--padded"><Reports groupId={data.group.statementId} {done} bind:suspended={suspendedNow} bind:removed={removedNow} onsuspend={askSuspend} /></section>
 		{/key}
 	{/if}
 
@@ -101,9 +110,18 @@
 			suspensionOf={data.isAdmin ? suspensionOf : undefined}
 			onsuspend={(member) => askSuspend(member.uid, member.displayName)}
 			{canSuspend}
+			onremove={data.isAnnouncements && !isCommunityAdmin
+				? undefined
+				: (member) => (removing = { uid: member.uid, name: member.displayName })}
 			onreport={data.canReact || data.suspended ? (member) => (reporting = { kind: 'member', id: member.uid, name: member.displayName }) : undefined}
 		/>
 	</section>
+
+	{#if data.isAdmin && removedNow.length > 0}
+		<section class="info__card info__card--padded">
+			<RemovedMembers members={removedNow} onundo={(member) => (removing = { uid: member.uid, name: member.name, undo: member })} />
+		</section>
+	{/if}
 
 	{#if isMember && !data.isAnnouncements}
 		<section class="info__card">
@@ -117,8 +135,17 @@
 <ReportDialog bind:target={reporting} onsent={() => done++} />
 <SuspendDialog
 	bind:target={suspending}
-	mayWide={data.communityRole === 'admin' || data.communityRole === 'statement-creator'}
+	mayWide={isCommunityAdmin}
 	ondone={() => done++}
+/>
+<RemoveDialog
+	bind:target={removing}
+	mayWide={isCommunityAdmin}
+	wideOnly={data.isAnnouncements}
+	ondone={() => {
+		done++;
+		void invalidate(SCREEN);
+	}}
 />
 
 <style lang="scss">

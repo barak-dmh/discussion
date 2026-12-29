@@ -6,7 +6,7 @@
 import type { NotificationType, Role } from '@freedi/shared-types';
 import { mayHide, type HideReason } from './hidden';
 import { isAdminRole } from './model';
-import { SUSPENDED_SUFFIX } from './reports';
+import { REMOVED_SUFFIX, SUSPENDED_SUFFIX } from './reports';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -52,12 +52,12 @@ export function suspendedNoticeId(uid: string, placeId: string): string {
 	return `${uid}_${placeId}${SUSPENDED_SUFFIX}`;
 }
 
-/** Changes when I am suspended in one of these places, or when that is ended. */
+/** Changes when I am suspended in or removed from one of these places, or when that is ended. */
 export function suspensionNews(notices: NotificationType[], placeIds: string[]): string {
 	const parents = placeIds.map(suspensionParent);
 
 	return notices
-		.filter((n) => parents.includes(n.parentId) && n.notificationId.endsWith(SUSPENDED_SUFFIX))
+		.filter((n) => parents.includes(n.parentId) && [SUSPENDED_SUFFIX, REMOVED_SUFFIX].some((end) => n.notificationId.endsWith(end)))
 		.map((n) => `${n.notificationId}@${n.createdAt}`)
 		.sort()
 		.join();

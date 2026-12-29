@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Statement } from '@freedi/shared-types';
 import { layoutConversation } from '../conversation';
-import { MAX_EVENTS, addEvent, eventText, timeline, type GroupEvent } from '../events';
+import { MAX_EVENTS, addEvent, eventText, timeline, type GroupEvent, type RenameEvent, type SlowModeEvent } from '../events';
 
 const NOON = new Date(2026, 11, 6, 12, 0, 0).getTime();
 const DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60_000;
 
-const event = (id: string, at: number, extra: Partial<GroupEvent> = {}): GroupEvent => ({
+const event = (id: string, at: number, extra: Partial<RenameEvent> = {}): RenameEvent => ({
 	id,
 	kind: 'renamed',
 	target: 'group',
@@ -60,7 +60,18 @@ describe('addEvent', () => {
 
 describe('eventText', () => {
 	it('says "You" to whoever did it, and names the community', () => {
-		expect(eventText(event('e', 1), 'dana').key).toMatch(/^You changed the group name/);
-		expect(eventText(event('e', 1, { target: 'community' }), 'me').key).toMatch(/^\{\{name\}\} changed the community/);
+		expect(eventText(event('e', 1), 'dana', String).key).toMatch(/^You changed the group name/);
+		expect(eventText(event('e', 1, { target: 'community' }), 'me', String).key).toMatch(/^\{\{name\}\} changed the community/);
+	});
+
+	it('says who turned slow mode on, changed it or turned it off', () => {
+		const slow = (from: number, to: number): SlowModeEvent => ({ id: 's', kind: 'slowMode', from, to, byUid: 'dana', byName: 'Dana', at: 1 });
+		const words = (seconds: number) => `${seconds} seconds`;
+		expect(eventText(slow(0, 30), 'me', words)).toEqual({
+			key: '{{name}} turned on slow mode: one message every {{time}}',
+			params: { name: '\u2068Dana\u2069', time: '30 seconds' },
+		});
+		expect(eventText(slow(30, 60), 'me', words).key).toMatch(/^\{\{name\}\} changed slow mode/);
+		expect(eventText(slow(30, 0), 'dana', words).key).toBe('You turned off slow mode');
 	});
 });

@@ -237,5 +237,19 @@
   "You cannot write here until {{time}}": "No puedes escribir aquí hasta {{time}}",
   "Reason": "Motivo",
   "You can still read, and delete your own messages.": "Todavía puedes leer y eliminar tus propios mensajes.",
-  "An admin suspended a member": "Un administrador suspendió a un miembro"
+  "An admin suspended a member": "Un administrador suspendió a un miembro",
+  "Slow mode": "Modo lento",
+  "1 minute": "1 minuto",
+  "Slow mode: one message every {{time}}": "Modo lento: un mensaje cada {{time}}",
+  "Admins do not wait": "Los administradores no esperan",
+  "Slow mode: you can send again in {{time}}": "Modo lento: puedes volver a enviar en {{time}}",
+  "Slow mode: wait before your next message.": "Modo lento: espera antes de tu próximo mensaje.",
+  "You can send a message again.": "Ya puedes enviar otro mensaje.",
+  "How long everybody waits between their messages. Admins do not wait.": "Cuánto espera cada persona entre sus mensajes. Los administradores no esperan.",
+  "You turned on slow mode: one message every {{time}}": "Activaste el modo lento: un mensaje cada {{time}}",
+  "{{name}} turned on slow mode: one message every {{time}}": "{{name}} activó el modo lento: un mensaje cada {{time}}",
+  "You changed slow mode: one message every {{time}}": "Cambiaste el modo lento: un mensaje cada {{time}}",
+  "{{name}} changed slow mode: one message every {{time}}": "{{name}} cambió el modo lento: un mensaje cada {{time}}",
+  "You turned off slow mode": "Desactivaste el modo lento",
+  "{{name}} turned off slow mode": "{{name}} desactivó el modo lento"
 }

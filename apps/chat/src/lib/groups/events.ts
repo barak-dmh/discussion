@@ -18,7 +18,18 @@ export interface RenameEvent {
 	at: number;
 }
 
-export type GroupEvent = RenameEvent;
+/** An admin turned slow mode on or off, or changed its time. In seconds, 0 is off. */
+export interface SlowModeEvent {
+	id: string;
+	kind: 'slowMode';
+	from: number;
+	to: number;
+	byUid: string;
+	byName: string;
+	at: number;
+}
+
+export type GroupEvent = RenameEvent | SlowModeEvent;
 
 /** A group's document with its grey lines. The field is this app's own, not in Freedi's types. */
 export type WithEvents = Statement & { chatEvents?: GroupEvent[] };
@@ -73,9 +84,29 @@ export function timeline(rows: ConversationRow[], events: GroupEvent[]): Timelin
 // A `$` is doubled because the translation puts the name in with `replace`, where it is special.
 const isolate = (name: string): string => `\u2068${name.replaceAll('$', '$$$$')}\u2069`;
 
-/** The translation key and its parts for one line. */
-export function eventText(event: GroupEvent, myUid: string): { key: string; params: Record<string, string> } {
+function slowModeText({ from, to }: SlowModeEvent, mine: boolean): string {
+	if (to === 0) return mine ? 'You turned off slow mode' : '{{name}} turned off slow mode';
+	if (from === 0) {
+		return mine
+			? 'You turned on slow mode: one message every {{time}}'
+			: '{{name}} turned on slow mode: one message every {{time}}';
+	}
+
+	return mine
+		? 'You changed slow mode: one message every {{time}}'
+		: '{{name}} changed slow mode: one message every {{time}}';
+}
+
+/** The translation key and its parts for one line. `timeWords` says a number of seconds in the reader's language. */
+export function eventText(
+	event: GroupEvent,
+	myUid: string,
+	timeWords: (seconds: number) => string,
+): { key: string; params: Record<string, string> } {
 	const mine = event.byUid === myUid;
+	if (event.kind === 'slowMode') {
+		return { key: slowModeText(event, mine), params: { name: isolate(event.byName), time: timeWords(event.to) } };
+	}
 	const params = { name: isolate(event.byName), from: isolate(event.from), to: isolate(event.to) };
 	if (event.target === 'community') {
 		return {

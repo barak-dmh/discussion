@@ -237,5 +237,19 @@
   "You cannot write here until {{time}}": "אי אפשר לכתוב כאן עד {{time}}",
   "Reason": "סיבה",
   "You can still read, and delete your own messages.": "אפשר עדיין לקרוא, ולמחוק הודעות שלך.",
-  "An admin suspended a member": "חבר הושהה בידי מנהל"
+  "An admin suspended a member": "חבר הושהה בידי מנהל",
+  "Slow mode": "מצב איטי",
+  "1 minute": "דקה",
+  "Slow mode: one message every {{time}}": "מצב איטי: הודעה אחת בכל {{time}}",
+  "Admins do not wait": "מנהלים לא מחכים",
+  "Slow mode: you can send again in {{time}}": "מצב איטי: אפשר לשלוח שוב בעוד {{time}}",
+  "Slow mode: wait before your next message.": "מצב איטי: צריך לחכות לפני ההודעה הבאה.",
+  "You can send a message again.": "אפשר שוב לשלוח הודעה.",
+  "How long everybody waits between their messages. Admins do not wait.": "כמה זמן מחכים בין הודעה להודעה. מנהלים לא מחכים.",
+  "You turned on slow mode: one message every {{time}}": "הפעלת מצב איטי: הודעה אחת בכל {{time}}",
+  "{{name}} turned on slow mode: one message every {{time}}": "מצב איטי הופעל על ידי {{name}}: הודעה אחת בכל {{time}}",
+  "You changed slow mode: one message every {{time}}": "שינית את המצב האיטי: הודעה אחת בכל {{time}}",
+  "{{name}} changed slow mode: one message every {{time}}": "המצב האיטי שונה על ידי {{name}}: הודעה אחת בכל {{time}}",
+  "You turned off slow mode": "כיבית את המצב האיטי",
+  "{{name}} turned off slow mode": "המצב האיטי כובה על ידי {{name}}"
 }

@@ -22,6 +22,7 @@
 		editing = $bindable(null),
 		people = [],
 		disabled = false,
+		waiting = false,
 		inputEl = $bindable(),
 	}: {
 		text?: string;
@@ -31,6 +32,8 @@
 		/** Whom I can tag with @. */
 		people?: MemberSummary[];
 		disabled?: boolean;
+		/** Slow mode: I may write and save an edit, but not send a new message yet. */
+		waiting?: boolean;
 		inputEl?: HTMLTextAreaElement;
 	} = $props();
 
@@ -190,6 +193,8 @@
 		const touch = window.matchMedia('(hover: none)').matches;
 		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) {
 			e.preventDefault();
+			// Submitting from here does not ask the button.
+			if (waiting && !editing) return;
 			(e.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
 		}
 	}
@@ -326,7 +331,7 @@
 		></textarea>
 		</div>
 	</div>
-	<button class="composer__send" disabled={disabled || !text.trim()} aria-label={editing ? $t('Save changes') : $t('Send')}>
+	<button class="composer__send" disabled={disabled || (waiting && !editing) || !text.trim()} aria-label={editing ? $t('Save changes') : $t('Send')}>
 		<Icon name={editing ? 'check' : 'send'} size={22} flipInRtl={!editing} filled={!editing} />
 	</button>
 </div>

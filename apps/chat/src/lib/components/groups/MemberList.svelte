@@ -1,7 +1,7 @@
 <!--
   The members of a group or community. An admin taps a member to make them an
   admin or to undo that, through the page's `?/setAdmin`. A member may report
-  another one, and an admin suspend one for a while.
+  another one, and an admin suspend one for a while or remove them.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
@@ -24,6 +24,7 @@
 		suspensionOf,
 		canSuspend,
 		onsuspend,
+		onremove,
 	}: {
 		members: MemberSummary[];
 		title: string;
@@ -35,9 +36,12 @@
 		onreport?: (member: MemberSummary) => void;
 		/** For admins: whether a member is suspended now. */
 		suspensionOf?: (uid: string) => Suspended | undefined;
+		/** Whether I may suspend or remove a member. */
 		canSuspend?: (member: MemberSummary) => boolean;
 		/** Asks to suspend a member, or to end it. */
 		onsuspend?: (member: MemberSummary) => void;
+		/** Asks to remove a member for good. */
+		onremove?: (member: MemberSummary) => void;
 	} = $props();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -113,6 +117,16 @@
 					><Icon name="clock" size={20} />{suspensionOf?.(chosen.uid)
 						? $t('End the suspension')
 						: $t('Suspend this member')}</button
+				>
+			{/if}
+			{#if onremove && canSuspend?.(chosen)}
+				<button
+					type="button"
+					class="members__report"
+					onclick={() => {
+						dialog?.close();
+						if (chosen) onremove(chosen);
+					}}><Icon name="exit" size={20} />{$t('Remove this member')}</button
 				>
 			{/if}
 			{#if onreport}

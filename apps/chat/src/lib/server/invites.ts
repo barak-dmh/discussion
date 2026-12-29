@@ -14,6 +14,7 @@ import { adminDb } from './firebaseAdmin';
 import { getStatement } from './conversation';
 import { countMembers, rolesOf } from './groups';
 import { buildSubscription } from './groupWrites';
+import { removalRef } from './removals';
 import { refuseSuspended } from './suspensions';
 import {
 	announcementsIdOf,
@@ -163,14 +164,20 @@ export async function acceptInvite(user: SessionUser, token: string): Promise<st
 	const inviteRef = adminDb.collection(INVITES).doc(target.statementId);
 
 	await adminDb.runTransaction(async (tx) => {
-		const [inviteSnap, ...snaps] = await tx.getAll(inviteRef, ...refs);
+		const [inviteSnap, ...found] = await tx.getAll(
+			inviteRef,
+			...refs,
+			...doors.map((door) => removalRef(user.uid, door.statementId)),
+		);
+		const snaps = found.slice(0, doors.length);
+		const wasRemoved = found.slice(doors.length).some((snap) => snap.exists);
 		// Reset a moment ago.
 		if ((inviteSnap.data() as Invite | undefined)?.token !== token) {
 			throw error(404, 'This invite link does not work any more');
 		}
 		const roles = snaps.map((snap) => (snap.data() as StatementSubscription | undefined)?.role);
 		const isBanned = doors.some((door, i) => door !== announcements && roles[i] === Role.banned);
-		if (isBanned) throw error(403, 'You cannot join this group');
+		if (isBanned || wasRemoved) throw error(403, 'You cannot join this group');
 
 		doors.forEach((door, i) => {
 			if (isActiveRole(roles[i]) || roles[i] === Role.banned) return;

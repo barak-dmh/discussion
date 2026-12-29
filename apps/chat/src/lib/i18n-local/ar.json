@@ -237,5 +237,22 @@
   "You cannot write here until {{time}}": "لا يمكنك الكتابة هنا حتى {{time}}",
   "Reason": "السبب",
   "You can still read, and delete your own messages.": "لا يزال بإمكانك القراءة وحذف رسائلك.",
-  "An admin suspended a member": "أوقف أحد المشرفين عضوًا مؤقتًا"
+  "An admin suspended a member": "أوقف أحد المشرفين عضوًا مؤقتًا",
+  "Remove this member": "إزالة هذا العضو",
+  "Remove {{name}}?": "إزالة {{name}}؟",
+  "They will not be able to read, write or join again, also with an invite link, until an admin undoes it. They will see the reason. Their messages stay.": "لن يتمكن العضو من القراءة أو الكتابة أو الانضمام مجددًا، حتى برابط دعوة، إلى أن يلغي أحد المشرفين الإزالة. سيظهر له السبب. وتبقى رسائله.",
+  "From the whole community, with all its groups": "من المجتمع كله، مع جميع مجموعاته",
+  "Remove": "إزالة",
+  "Undo the removal of {{name}}?": "التراجع عن إزالة {{name}}؟",
+  "They come back as what they were before.": "يعود العضو إلى الدور الذي كان له.",
+  "Undo removal": "التراجع عن الإزالة",
+  "Removed members": "الأعضاء الذين أُزيلوا",
+  "From the whole community": "من المجتمع كله",
+  "Only a community admin can undo this.": "يمكن لمشرف المجتمع فقط التراجع عن هذا.",
+  "An admin removed you from this group.": "أزالك أحد المشرفين من هذه المجموعة.",
+  "An admin removed you from this community.": "أزالك أحد المشرفين من هذا المجتمع.",
+  "An admin removed you": "أزالك أحد المشرفين",
+  "An admin removed a member": "أزال أحد المشرفين عضوًا",
+  "{{admin}} removed {{name}}": "{{name}} أُزيل بواسطة {{admin}}",
+  "{{admin}} undid the removal of {{name}}": "إزالة {{name}} أُلغيت بواسطة {{admin}}"
 }

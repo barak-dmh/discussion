@@ -237,5 +237,22 @@
   "You cannot write here until {{time}}": "Je kunt hier niet schrijven tot {{time}}",
   "Reason": "Reden",
   "You can still read, and delete your own messages.": "Je kunt nog wel lezen en je eigen berichten verwijderen.",
-  "An admin suspended a member": "Een beheerder heeft een lid geschorst"
+  "An admin suspended a member": "Een beheerder heeft een lid geschorst",
+  "Remove this member": "Dit lid verwijderen",
+  "Remove {{name}}?": "{{name}} verwijderen?",
+  "They will not be able to read, write or join again, also with an invite link, until an admin undoes it. They will see the reason. Their messages stay.": "Deze persoon kan niet meer lezen, schrijven of opnieuw lid worden, ook niet met een uitnodigingslink, tot een beheerder het ongedaan maakt. De reden wordt getoond. De berichten blijven staan.",
+  "From the whole community, with all its groups": "Uit de hele community, met alle groepen",
+  "Remove": "Verwijderen",
+  "Undo the removal of {{name}}?": "Het verwijderen van {{name}} ongedaan maken?",
+  "They come back as what they were before.": "Deze persoon krijgt de vorige rol terug.",
+  "Undo removal": "Verwijderen ongedaan maken",
+  "Removed members": "Verwijderde leden",
+  "From the whole community": "Uit de hele community",
+  "Only a community admin can undo this.": "Alleen een communitybeheerder kan dit ongedaan maken.",
+  "An admin removed you from this group.": "Een beheerder heeft je uit deze groep verwijderd.",
+  "An admin removed you from this community.": "Een beheerder heeft je uit deze community verwijderd.",
+  "An admin removed you": "Een beheerder heeft je verwijderd",
+  "An admin removed a member": "Een beheerder heeft een lid verwijderd",
+  "{{admin}} removed {{name}}": "{{admin}} heeft {{name}} verwijderd",
+  "{{admin}} undid the removal of {{name}}": "{{admin}} heeft het verwijderen van {{name}} ongedaan gemaakt"
 }

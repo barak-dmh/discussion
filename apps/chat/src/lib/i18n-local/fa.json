@@ -237,5 +237,22 @@
   "You cannot write here until {{time}}": "تا {{time}} نمی‌توانید اینجا بنویسید",
   "Reason": "دلیل",
   "You can still read, and delete your own messages.": "همچنان می‌توانید بخوانید و پیام‌های خودتان را حذف کنید.",
-  "An admin suspended a member": "یکی از مدیران عضوی را تعلیق کرد"
+  "An admin suspended a member": "یکی از مدیران عضوی را تعلیق کرد",
+  "Remove this member": "حذف این عضو",
+  "Remove {{name}}?": "{{name}} حذف شود؟",
+  "They will not be able to read, write or join again, also with an invite link, until an admin undoes it. They will see the reason. Their messages stay.": "این عضو دیگر نمی‌تواند بخواند، بنویسد یا دوباره بپیوندد، حتی با پیوند دعوت، تا وقتی مدیری آن را لغو کند. دلیل را خواهد دید. پیام‌هایش می‌ماند.",
+  "From the whole community, with all its groups": "از کل انجمن، با همه گروه‌هایش",
+  "Remove": "حذف",
+  "Undo the removal of {{name}}?": "حذف {{name}} لغو شود؟",
+  "They come back as what they were before.": "با همان نقش قبلی برمی‌گردد.",
+  "Undo removal": "لغو حذف",
+  "Removed members": "اعضای حذف‌شده",
+  "From the whole community": "از کل انجمن",
+  "Only a community admin can undo this.": "فقط مدیر انجمن می‌تواند این را لغو کند.",
+  "An admin removed you from this group.": "یکی از مدیران شما را از این گروه حذف کرد.",
+  "An admin removed you from this community.": "یکی از مدیران شما را از این انجمن حذف کرد.",
+  "An admin removed you": "یکی از مدیران شما را حذف کرد",
+  "An admin removed a member": "یکی از مدیران عضوی را حذف کرد",
+  "{{admin}} removed {{name}}": "{{admin}} {{name}} را حذف کرد",
+  "{{admin}} undid the removal of {{name}}": "{{admin}} حذف {{name}} را لغو کرد"
 }

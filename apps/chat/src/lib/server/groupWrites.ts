@@ -45,6 +45,7 @@ import {
 import { goneText } from '$lib/groups/hidden';
 import { descriptionOf, splitMessage } from '$lib/groups/messageText';
 import type { Mention } from '$lib/groups/mentions';
+import { refuseRemoved } from './removals';
 import { refuseSuspended } from './suspensions';
 import type { SessionUser } from './writeActions';
 
@@ -209,6 +210,7 @@ export async function join(user: SessionUser, statementId: string): Promise<Join
 	if (parentId && !isActiveRole(roles.get(parentId))) {
 		throw error(403, 'Join the community first');
 	}
+	await refuseRemoved(user.uid, [statementId, ...(parentId ? [parentId] : [])]);
 
 	const role = roleOnJoin(policyOf(target));
 	const batch = adminDb.batch();
@@ -299,6 +301,7 @@ export async function answerJoinRequest(
 		return;
 	}
 
+	await refuseRemoved(memberId, [...new Set([statementId, communityId])]);
 	const now = Date.now();
 	const batch = adminDb.batch();
 	batch.update(ref, { role: Role.member, lastUpdate: now });

@@ -1,6 +1,11 @@
 // See https://svelte.dev/docs/kit/types#app
 declare global {
 	namespace App {
+		interface Error {
+			message: string;
+			/** Slow mode refused a message: when the sender wrote last. */
+			lastMessage?: import('$lib/groups/slowMode').LastMessage;
+		}
 		interface Locals {
 			/** Verified session user (from the session cookie), or null if anonymous. */
 			user: SessionUser | null;

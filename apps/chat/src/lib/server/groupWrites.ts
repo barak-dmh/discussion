@@ -45,6 +45,8 @@ import {
 import { goneText } from '$lib/groups/hidden';
 import { descriptionOf, splitMessage } from '$lib/groups/messageText';
 import type { Mention } from '$lib/groups/mentions';
+import { slowModeOf, slowModePlace, waitsInSlowMode, type LastMessage } from '$lib/groups/slowMode';
+import { writeInTurn } from './slowMode';
 import { refuseSuspended } from './suspensions';
 import type { SessionUser } from './writeActions';
 
@@ -330,7 +332,10 @@ async function audienceOf(message: Statement, groupId: string): Promise<MentionA
 	return mentionAudience(message.mentions, message.creatorId, groupId).catch(logMentionError);
 }
 
-/** Post a plain chat message in a group. `id`: the one the sender's browser shows it with already. */
+/**
+ * Post a plain chat message in a group. `id`: the one the sender's browser shows it with already.
+ * Answers with what the browser needs to count down in slow mode.
+ */
 export async function sendGroupMessage(
 	user: SessionUser,
 	groupId: string,
@@ -341,7 +346,7 @@ export async function sendGroupMessage(
 		branchOf,
 		mentions: claimed = [],
 	}: { id?: string; replyToId?: string; branchOf?: string; mentions?: Mention[] } = {},
-): Promise<Statement> {
+): Promise<LastMessage> {
 	const body = text.trim();
 	if (!body) throw error(400, 'Empty message');
 	if (body.length > MAX_MESSAGE_LENGTH) throw error(400, 'Message is too long');
@@ -400,10 +405,11 @@ export async function sendGroupMessage(
 	};
 
 	// `create`, not `set`: an id from a browser must never replace something that is there.
-	const batch = adminDb.batch();
-	batch.create(adminDb.collection(STATEMENTS).doc(message.statementId), message);
-	writeParagraphs(batch, message, paragraphs);
-	await batch.commit();
+	const wait = waitsInSlowMode(role, communityRole) ? slowModeOf(group) : 0;
+	const at = await writeInTurn(user.uid, slowModePlace({ groupId, branchId: branch?.statementId }), wait, (tx) => {
+		tx.create(adminDb.collection(STATEMENTS).doc(message.statementId), message);
+		writeParagraphs(tx, message, paragraphs);
+	});
 	const audience = await audienceOf(message, groupId);
 	const tagged = new Set(audience?.members.map((sub) => sub.userId));
 	await (branch ? afterBranchReply(message, branch, tagged) : afterGroupMessage(message, tagged));
@@ -412,7 +418,7 @@ export async function sendGroupMessage(
 		await tellMentioned(message, group, audience, { branch }).catch(logMentionError);
 	}
 
-	return message;
+	return { at, now: Date.now() };
 }
 
 /** In the group's conversation, or in a branch of it. */

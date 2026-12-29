@@ -11,6 +11,11 @@ export function parseNewId(value: unknown): string | undefined {
 	return typeof value === 'string' && MESSAGE_ID.test(value) ? value : undefined;
 }
 
+/** The text box after a message was not sent: its text again, before what I typed since. */
+export function putBack(unsent: string, typedSince: string): string {
+	return [unsent, typedSince].filter((text) => text.trim()).join('\n');
+}
+
 /**
  * My message as it shows until the server's copy arrives. Nothing is copied from the
  * messages beside it: a deleted one would mark this one deleted too.

@@ -254,3 +254,16 @@ Stage 3 of the moderation tools (§17, §19).
 - **What they see:** until when and why, in place of the message box, also when it begins or ends while the page is open. They are not told who did it. The rest of the group is not told. The other admins of the group and the community get a notice, and see it in the member list and under "What admins did".
 - **Stored** in `chatSuspensions/{uid}--{group or community}`, which only the server reads and writes. Not in the membership record: a member may change most of their own, and leaving and joining again would undo it.
 - **Known limits:** Freedi's rules know nothing of it, so somebody technical could still write straight to the database. A suspended group admin can still use the admin tools, but cannot write.
+
+## 21. Slow mode (2026-12-29)
+
+For a heated group, see the [PRD](../prd/13-slow-mode.md) (in Hebrew). Everybody waits the same time between their messages.
+
+- **Who sets it:** an admin of the group or of the community, in the group info: off, 10 or 30 seconds, 1, 5 or 15 minutes. A grey line in the chat says who turned it on, changed it or turned it off. Announcements has no such setting.
+- **Who waits:** members. Admins of the group and of the community do not.
+- **What counts:** new messages, in the group and its branches together. Editing, deleting, reacting and voting stay free, and deleting a message does not shorten the wait. A new time counts at once, also for who is waiting.
+- **What they see:** the time beside the message box, then a countdown after sending. They can write meanwhile, but not send. A message that the server refused goes back into the box.
+- **Stored** in `chatSlowMode` on the group (seconds, this app's own field), so open screens hear of a change. When each person last wrote is in `chatLastMessages/{uid}--{group}`, which only the server reads and writes. It is kept also while slow mode is off, so that turning it on counts at once.
+- **The server decides** (`server/slowMode.ts`): the check and the message are one transaction, so of two sent together one is refused.
+- **Still open for the team:** whether admins wait, one wait for the group and its branches, which times, and naming the admin. `groups/slowMode.ts` says where to change each.
+- **Known limit:** as with suspending (§20), Freedi's rules know nothing of it, so somebody technical could still write straight to the database.

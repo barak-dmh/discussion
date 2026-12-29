@@ -13,12 +13,15 @@
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
 	import SuspendedNote from '$lib/components/messenger/SuspendedNote.svelte';
+	import { slowModeOf, waitsInSlowMode, type WithSlowMode } from '$lib/groups/slowMode';
+	import { SlowModeWait } from '$lib/groups/slowModeWait.svelte';
+	import SlowModeNote from '$lib/components/messenger/SlowModeNote.svelte';
 	import type { ReportTarget } from '$lib/groups/reports';
 	import { MessageReactions } from '$lib/groups/messageReactions.svelte';
 	import { MessageVotes } from '$lib/groups/messageVotes.svelte';
 	import VoteCount from '$lib/components/messenger/VoteCount.svelte';
 	import { parseMentions } from '$lib/groups/mentions';
-	import { pendingMessage } from '$lib/groups/pending';
+	import { pendingMessage, putBack } from '$lib/groups/pending';
 	import { linesFrom } from '$lib/groups/messageText';
 	import { subscribeToGroupMessages } from '$lib/groups/realtimeGroup';
 	import { watchGroups } from '$lib/groups/watchGroups';
@@ -36,6 +39,8 @@
 
 	let live = $state<Statement[] | null>(null);
 	let liveRoot = $state<Statement | null>(null);
+	/** The group's own document, for its slow mode. */
+	let liveGroup = $state<Statement | null>(null);
 	/** Puts the later lines in the message on top, which arrives without them. */
 	let withLines = $state.raw(linesFrom([]));
 	let pending = $state<Statement[]>([]);
@@ -53,6 +58,12 @@
 	const groupId = $derived(data.group.statementId);
 	const rootId = $derived(data.root.statementId);
 	const accessScope = $derived(data.group.accessScope);
+	const slowSeconds = $derived(slowModeOf(liveGroup?.statementId === groupId ? liveGroup : data.group));
+	const slowExempt = $derived(!waitsInSlowMode(data.role, data.communityRole));
+	const myWait = $derived(slowExempt ? 0 : slowSeconds);
+	const slow = new SlowModeWait(() => myWait);
+	$effect.pre(() => slow.open(rootId, data.fromMemory ? undefined : data.lastMessage));
+
 	const root = $derived(liveRoot ? withLines(liveRoot) : data.root);
 	const rootGone = $derived(goneText(root));
 	const replies = $derived.by(() => {
@@ -114,8 +125,10 @@
 
 	$effect(() => {
 		const id = rootId;
+		const inGroup = groupId;
 		live = null;
 		liveRoot = null;
+		liveGroup = null;
 		withLines = linesFrom([]);
 		pending = [];
 		replyTo = null;
@@ -134,8 +147,15 @@
 			votes.forgetCounted(next);
 			if (following) scrollToEnd();
 		});
-		const stopRoot = watchGroups([id], (_, message) => {
+		const stopDocs = watchGroups([id, inGroup], (changedId, message) => {
 			if (!message) return;
+			if (changedId === inGroup) {
+				liveGroup = message;
+				const { chatSlowMode } = message as WithSlowMode;
+				updateScreen(`b/${id}`, (branch) => ({ ...branch, group: { ...branch.group, chatSlowMode } }));
+
+				return;
+			}
 			liveRoot = message;
 			reactions.forgetConfirmed([message, ...(live ?? [])]);
 			votes.forgetCounted([message]);
@@ -143,7 +163,7 @@
 
 		return () => {
 			stopReplies();
-			stopRoot();
+			stopDocs();
 		};
 	});
 
@@ -202,7 +222,7 @@
 </AppBar>
 
 <div class="thread" bind:this={scrollEl} onscroll={onScroll}>
-	{#if form && 'error' in form && form.error}
+	{#if form && 'error' in form && form.error && !('lastMessage' in form)}
 		<p class="thread__error" role="alert">{form.error}</p>
 	{/if}
 	<div class="thread__root">{@render bubble(root, true)}</div>
@@ -242,22 +262,29 @@
 				formData.set('newId', mine.statementId);
 				pending = [...pending, mine];
 				text = '';
+				const quoted = replyTo;
 				replyTo = null;
 				sending = true;
 				scrollToEnd();
 				inputEl?.focus();
 
 				return async ({ result, update }) => {
+					slow.answered(result);
 					sending = false;
 					if (result.type === 'success') live = null;
-					else text = String(formData.get('text') ?? '');
+					else {
+						own.cancelEdit();
+						text = putBack(String(formData.get('text') ?? ''), text);
+						replyTo ??= quoted;
+					}
 					await update({ reset: false });
 					pending = pending.filter((p) => p.statementId !== mine.statementId);
 					scrollToEnd();
 				};
 			}}
 		>
-			<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
+			<SlowModeNote seconds={slowSeconds} exempt={slowExempt} wait={slow} />
+			<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} waiting={slow.left > 0 || (sending && myWait > 0)} />
 		</form>
 	{:else if data.isAnnouncements && !data.suspended}
 		<p class="thread__note">{$t('Only admins can send messages')}</p>

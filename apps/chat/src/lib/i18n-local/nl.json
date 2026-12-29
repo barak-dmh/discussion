@@ -237,5 +237,19 @@
   "You cannot write here until {{time}}": "Je kunt hier niet schrijven tot {{time}}",
   "Reason": "Reden",
   "You can still read, and delete your own messages.": "Je kunt nog wel lezen en je eigen berichten verwijderen.",
-  "An admin suspended a member": "Een beheerder heeft een lid geschorst"
+  "An admin suspended a member": "Een beheerder heeft een lid geschorst",
+  "Slow mode": "Langzame modus",
+  "1 minute": "1 minuut",
+  "Slow mode: one message every {{time}}": "Langzame modus: één bericht per {{time}}",
+  "Admins do not wait": "Beheerders wachten niet",
+  "Slow mode: you can send again in {{time}}": "Langzame modus: je kunt weer sturen over {{time}}",
+  "Slow mode: wait before your next message.": "Langzame modus: wacht even voor je volgende bericht.",
+  "You can send a message again.": "Je kunt weer een bericht sturen.",
+  "How long everybody waits between their messages. Admins do not wait.": "Hoelang iedereen wacht tussen berichten. Beheerders wachten niet.",
+  "You turned on slow mode: one message every {{time}}": "Je hebt de langzame modus aangezet: één bericht per {{time}}",
+  "{{name}} turned on slow mode: one message every {{time}}": "{{name}} heeft de langzame modus aangezet: één bericht per {{time}}",
+  "You changed slow mode: one message every {{time}}": "Je hebt de langzame modus gewijzigd: één bericht per {{time}}",
+  "{{name}} changed slow mode: one message every {{time}}": "{{name}} heeft de langzame modus gewijzigd: één bericht per {{time}}",
+  "You turned off slow mode": "Je hebt de langzame modus uitgezet",
+  "{{name}} turned off slow mode": "{{name}} heeft de langzame modus uitgezet"
 }

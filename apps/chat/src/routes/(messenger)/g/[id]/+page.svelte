@@ -34,9 +34,12 @@
 	import ModerateMessage from '$lib/components/messenger/ModerateMessage.svelte';
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
 	import SuspendedNote from '$lib/components/messenger/SuspendedNote.svelte';
+	import { howLong, slowModeOf, waitsInSlowMode, type WithSlowMode } from '$lib/groups/slowMode';
+	import { SlowModeWait } from '$lib/groups/slowModeWait.svelte';
+	import SlowModeNote from '$lib/components/messenger/SlowModeNote.svelte';
 	import type { ReportTarget } from '$lib/groups/reports';
 	import { parseMentions, type Mention } from '$lib/groups/mentions';
-	import { pendingMessage } from '$lib/groups/pending';
+	import { pendingMessage, putBack } from '$lib/groups/pending';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -78,6 +81,12 @@
 	);
 
 	const group = $derived(liveGroup?.statementId === data.group.statementId ? liveGroup : data.group);
+	const slowSeconds = $derived(slowModeOf(group));
+	const slowExempt = $derived(!waitsInSlowMode(data.role, data.communityRole));
+	const myWait = $derived(slowExempt ? 0 : slowSeconds);
+	const slow = new SlowModeWait(() => myWait);
+	$effect.pre(() => slow.open(data.group.statementId, data.fromMemory ? undefined : data.lastMessage));
+
 	const groupName = $derived(data.isAnnouncements ? $t('Announcements') : group.statement);
 	const isMember = $derived(
 		data.role === 'admin' || data.role === 'member' || data.role === 'statement-creator',
@@ -235,15 +244,17 @@
 		seenTimer = setTimeout(postSeen, SEEN_DEBOUNCE_MS);
 	}
 
-	/** Its message count, name or grey lines changed. */
+	/** Its message count, name, grey lines or slow mode changed. */
 	function onGroupChange(id: string, next: Statement | undefined) {
-		reportSeen();
+		if (member) reportSeen();
 		if (!next) return;
 		const stick = following && eventsOf(next).at(-1)?.id !== eventsOf(group).at(-1)?.id;
 		liveGroup = next;
 		const { statement } = next;
 		const chatEvents = eventsOf(next);
-		updateScreen(`g/${id}`, (screen) => ({ ...screen, group: { ...screen.group, statement, chatEvents } }));
+		const { chatSlowMode } = next as WithSlowMode;
+		const changed = { statement, chatEvents, chatSlowMode };
+		updateScreen(`g/${id}`, (screen) => ({ ...screen, group: { ...screen.group, ...changed } }));
 		if (stick) scrollToEnd(true);
 	}
 
@@ -287,11 +298,12 @@
 
 		// The server may count a message some time after it arrived. What was marked
 		// seen before that is one short, so mark it again when the count changes.
-		const stopCount = mayReport ? watchGroups([id], onGroupChange) : undefined;
+		// Admins of the community may read here without being members: they see its grey lines too.
+		const stopCount = watchGroups([id], onGroupChange);
 
 		return () => {
 			stop();
-			stopCount?.();
+			stopCount();
 			seenWaiting = false;
 			clearTimeout(seenTimer);
 			// I left before the refresh or the timer: what was on screen is still seen.
@@ -401,7 +413,7 @@
 </AppBar>
 
 <div class="conversation" bind:this={scrollEl} onscroll={onScroll}>
-	{#if form && 'error' in form && form.error}
+	{#if form && 'error' in form && form.error && !('lastMessage' in form)}
 		<p class="conversation__error" role="alert">{form.error}</p>
 	{/if}
 
@@ -432,7 +444,7 @@
 					<li class="conversation__day"><span>{dayChip(item.at, $lang, $t)}</span></li>
 				{/if}
 				{#if item.kind === 'event'}
-					{@const line = eventText(item.event, data.uid)}
+					{@const line = eventText(item.event, data.uid, (seconds) => howLong(seconds, $lang, $t))}
 					<li class="conversation__day conversation__event"><span>{$tp(line.key, line.params)}</span></li>
 				{:else}
 					{@const row = item.row}
@@ -527,22 +539,29 @@
 					const id = addPending(String(formData.get('text') ?? '').trim(), replyTo, parseMentions(formData.get('mentions')));
 					formData.set('newId', id);
 					text = '';
+					const quoted = replyTo;
 					replyTo = null;
 					sending = true;
 					scrollToEnd(true);
 					inputEl?.focus();
 
 					return async ({ result, update }) => {
+						slow.answered(result);
 						sending = false;
 						if (result.type === 'success') live = null;
-						else text = String(formData.get('text') ?? '');
+						else {
+							own.cancelEdit();
+							text = putBack(String(formData.get('text') ?? ''), text);
+							replyTo ??= quoted;
+						}
 						await update({ reset: false });
 						pending = pending.filter((p) => p.statementId !== id);
 						scrollToEnd();
 					};
 				}}
 			>
-				<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} />
+				<SlowModeNote seconds={slowSeconds} exempt={slowExempt} wait={slow} />
+				<Composer {people} bind:text bind:replyTo bind:editing={own.editing} bind:inputEl disabled={sending || own.saving} waiting={slow.left > 0 || (sending && myWait > 0)} />
 			</form>
 		{:else if data.suspended}<!-- Said above. -->
 		{:else if data.isAnnouncements}

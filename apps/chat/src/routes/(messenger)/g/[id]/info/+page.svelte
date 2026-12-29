@@ -8,6 +8,7 @@
 	import MemberList from '$lib/components/groups/MemberList.svelte';
 	import RenameContainer from '$lib/components/groups/RenameContainer.svelte';
 	import Reports from '$lib/components/groups/Reports.svelte';
+	import SlowModeSetting from '$lib/components/groups/SlowModeSetting.svelte';
 	import AppBar from '$lib/components/messenger/AppBar.svelte';
 	import ListRow from '$lib/components/messenger/ListRow.svelte';
 	import ReportDialog from '$lib/components/messenger/ReportDialog.svelte';
@@ -16,6 +17,7 @@
 	import type { MemberSummary } from '$lib/groups/model';
 	import { Role } from '@freedi/shared-types';
 	import type { ReportTarget } from '$lib/groups/reports';
+	import { slowModeOf } from '$lib/groups/slowMode';
 	import { maySuspend, type SuspendedMember } from '$lib/groups/suspensions';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -73,7 +75,10 @@
 			{#snippet leading()}<GroupIcon name={data.community.statement} community size={44} />{/snippet}
 		</ListRow>
 		{#if (isMember || data.isAdmin) && !data.isAnnouncements && !data.suspended}<InviteLink statementId={data.group.statementId} name={data.group.statement} />{/if}
-		{#if data.isAdmin && !data.isAnnouncements}<RenameContainer name={data.group.statement} />{/if}
+		{#if data.isAdmin && !data.isAnnouncements}
+			<RenameContainer name={data.group.statement} />
+			<SlowModeSetting seconds={slowModeOf(data.group)} />
+		{/if}
 	</section>
 
 	{#if isMember}

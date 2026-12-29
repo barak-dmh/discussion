@@ -237,5 +237,19 @@
   "You cannot write here until {{time}}": "تا {{time}} نمی‌توانید اینجا بنویسید",
   "Reason": "دلیل",
   "You can still read, and delete your own messages.": "همچنان می‌توانید بخوانید و پیام‌های خودتان را حذف کنید.",
-  "An admin suspended a member": "یکی از مدیران عضوی را تعلیق کرد"
+  "An admin suspended a member": "یکی از مدیران عضوی را تعلیق کرد",
+  "Slow mode": "حالت آهسته",
+  "1 minute": "۱ دقیقه",
+  "Slow mode: one message every {{time}}": "حالت آهسته: هر {{time}} یک پیام",
+  "Admins do not wait": "مدیران منتظر نمی‌مانند",
+  "Slow mode: you can send again in {{time}}": "حالت آهسته: {{time}} دیگر می‌توانید دوباره بفرستید",
+  "Slow mode: wait before your next message.": "حالت آهسته: پیش از پیام بعدی صبر کنید.",
+  "You can send a message again.": "دوباره می‌توانید پیام بفرستید.",
+  "How long everybody waits between their messages. Admins do not wait.": "مدتی که همه بین پیام‌هایشان صبر می‌کنند. مدیران منتظر نمی‌مانند.",
+  "You turned on slow mode: one message every {{time}}": "شما حالت آهسته را روشن کردید: هر {{time}} یک پیام",
+  "{{name}} turned on slow mode: one message every {{time}}": "{{name}} حالت آهسته را روشن کرد: هر {{time}} یک پیام",
+  "You changed slow mode: one message every {{time}}": "شما حالت آهسته را تغییر دادید: هر {{time}} یک پیام",
+  "{{name}} changed slow mode: one message every {{time}}": "{{name}} حالت آهسته را تغییر داد: هر {{time}} یک پیام",
+  "You turned off slow mode": "شما حالت آهسته را خاموش کردید",
+  "{{name}} turned off slow mode": "{{name}} حالت آهسته را خاموش کرد"
 }

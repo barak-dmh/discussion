@@ -5,11 +5,13 @@ import { joinWithCommunity, markSeen, sendGroupMessage } from '$lib/server/group
 import { membershipActions } from '$lib/server/membershipActions';
 import { parseMentions } from '$lib/groups/mentions';
 import { parseNewId } from '$lib/groups/pending';
+import type { LastMessage } from '$lib/groups/slowMode';
 import { messageOf, statusOf } from '$lib/server/groupForms';
 import { hideActions } from '$lib/server/hideActions';
 import { reportActions } from '$lib/server/reportActions';
 import { deleteMessage, editMessage } from '$lib/server/messageEdit';
 import { requireUser } from '$lib/server/requireUser';
+import { lastMessageIn } from '$lib/server/slowMode';
 import { getStatement } from '$lib/server/conversation';
 
 export const actions: Actions = {
@@ -30,17 +32,18 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const text = String(form.get('text') ?? '');
 		const replyTo = String(form.get('replyTo') ?? '') || undefined;
+		let lastMessage: LastMessage;
 		try {
-			await sendGroupMessage(user, params.id, text, {
+			lastMessage = await sendGroupMessage(user, params.id, text, {
 				id: parseNewId(form.get('newId')),
 				replyToId: replyTo,
 				mentions: parseMentions(form.get('mentions')),
 			});
 		} catch (e) {
-			return fail(statusOf(e), { error: messageOf(e, 'Failed to send'), text });
+			return fail(statusOf(e), { error: messageOf(e, 'Failed to send'), text, ...lastMessageIn(e) });
 		}
 
-		return { sent: true };
+		return { sent: true, lastMessage };
 	},
 	/** Delete one of my own messages (the server checks it is mine). */
 	delete: async ({ request, locals, params, url }) => {

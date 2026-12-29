@@ -1,6 +1,6 @@
 /**
- * What admins may change in a group or community: its name, and who else is an
- * admin. Like every write: admin SDK, with the permission checked here.
+ * What admins may change in a group or community: its name, a group's slow mode,
+ * and who else is an admin. Like every write: admin SDK, with the permission checked here.
  */
 import { error } from '@sveltejs/kit';
 import { Collections, Role, StatementType, getRandomUID } from '@freedi/shared-types';
@@ -10,6 +10,7 @@ import { getStatement } from './conversation';
 import { rolesOf } from './groups';
 import { cleanName } from './groupWrites';
 import { addEvent, eventsOf, type GroupEvent } from '$lib/groups/events';
+import { slowModeOf } from '$lib/groups/slowMode';
 import {
 	announcementsIdOf,
 	canManage,
@@ -69,6 +70,31 @@ export async function rename(user: SessionUser, statementId: string, newName: st
 		};
 		tx.update(ref, { statement: name, lastUpdate: now });
 		if (holder) tx.update(linesRef, { chatEvents: addEvent(eventsOf(holder), event), lastUpdate: now });
+	});
+}
+
+/** Sets how long people wait between their messages in a group (0: not at all), with a grey line about it. */
+export async function setSlowMode(user: SessionUser, groupId: string, seconds: number): Promise<void> {
+	if (!isGroup(await managedBy(user, groupId))) throw error(400, 'Slow mode is for groups');
+
+	const ref = statementRef(groupId);
+	await adminDb.runTransaction(async (tx) => {
+		const group = (await tx.get(ref)).data() as Statement | undefined;
+		if (!group) throw error(404, 'Not found');
+		const before = slowModeOf(group);
+		if (before === seconds) return;
+
+		const now = Date.now();
+		const event: GroupEvent = {
+			id: getRandomUID(),
+			kind: 'slowMode',
+			from: before,
+			to: seconds,
+			byUid: user.uid,
+			byName: user.displayName ?? 'Anonymous',
+			at: now,
+		};
+		tx.update(ref, { chatSlowMode: seconds, chatEvents: addEvent(eventsOf(group), event), lastUpdate: now });
 	});
 }
 

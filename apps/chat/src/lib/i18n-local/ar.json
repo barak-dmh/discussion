@@ -237,5 +237,19 @@
   "You cannot write here until {{time}}": "لا يمكنك الكتابة هنا حتى {{time}}",
   "Reason": "السبب",
   "You can still read, and delete your own messages.": "لا يزال بإمكانك القراءة وحذف رسائلك.",
-  "An admin suspended a member": "أوقف أحد المشرفين عضوًا مؤقتًا"
+  "An admin suspended a member": "أوقف أحد المشرفين عضوًا مؤقتًا",
+  "Slow mode": "الوضع البطيء",
+  "1 minute": "دقيقة",
+  "Slow mode: one message every {{time}}": "الوضع البطيء: رسالة واحدة كل {{time}}",
+  "Admins do not wait": "المشرفون لا ينتظرون",
+  "Slow mode: you can send again in {{time}}": "الوضع البطيء: يمكنك الإرسال مجددًا بعد {{time}}",
+  "Slow mode: wait before your next message.": "الوضع البطيء: انتظر قبل رسالتك التالية.",
+  "You can send a message again.": "يمكنك إرسال رسالة مجددًا.",
+  "How long everybody waits between their messages. Admins do not wait.": "مدة انتظار الجميع بين رسائلهم. المشرفون لا ينتظرون.",
+  "You turned on slow mode: one message every {{time}}": "فعّلت الوضع البطيء: رسالة واحدة كل {{time}}",
+  "{{name}} turned on slow mode: one message every {{time}}": "تم تفعيل الوضع البطيء بواسطة {{name}}: رسالة واحدة كل {{time}}",
+  "You changed slow mode: one message every {{time}}": "غيّرت الوضع البطيء: رسالة واحدة كل {{time}}",
+  "{{name}} changed slow mode: one message every {{time}}": "تم تغيير الوضع البطيء بواسطة {{name}}: رسالة واحدة كل {{time}}",
+  "You turned off slow mode": "أوقفت الوضع البطيء",
+  "{{name}} turned off slow mode": "تم إيقاف الوضع البطيء بواسطة {{name}}"
 }
